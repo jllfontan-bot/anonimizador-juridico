@@ -408,14 +408,18 @@ Feito (27/11/2026, `lectura.py`, `pipeline.py`, `copia_md.py`; tests en `tests/t
   tamén se borraban as imaxes dun parágrafo con cambios); baléiranse os autores de cambios rexistrados
   (`dc:creator` fóra das anotacións), os destinos `mailto:`, `svg:title`/`svg:desc` e quítase a miniatura.
 - Reductor: mesmo motor; as notas e cadros entran no `.md` nos dous modos (anonimizando, anonimizadas).
-- Suite completa (27/11/2026, `.venv` do repo público; o da carpeta privada non ten `bs4`): 1331 tests OK (1 omitido), 6 min.
+- Suite completa (27/11/2026, `.venv` do repo público; o da carpeta privada non ten `bs4`): 1336 tests OK (1 omitido), 6 min.
 - Comprobado en LibreOffice (conversión a HTML): as saídas abren, coas notas, a súa chamada e os cadros. Sen probar en Word.
+Decisión do usuario (27/11/2026), feito na mesma rama:
+- Obxectos OLE e controis ActiveX do `.docx`: quítase o ficheiro incrustado (`word/embeddings`) e queda a súa imaxe,
+  que pasa polo detector de QR e códigos de barras (PNG/JPEG; unha vista previa EMF/WMF non se analiza).
+- Gráficos e SmartArt do `.docx` e obxectos incrustados do `.odt` (`Object N/`): non se borran; avísase na revisión
+  e no resumo coma posible fuga (`risco_residual`, tipo `contido_non_anonimizado`, confianza alta). No Reductor non
+  conta (o seu `.md` non leva ese contido). Pendente para outra versión: ler e anonimizar o seu texto.
 Pendente (inventario, NON corrixido; sen aviso hoxe):
-- `.docx`: gráficos (`word/charts`, co seu libro incrustado), SmartArt (`word/diagrams`) e obxectos OLE
-  (`word/embeddings`): non se len e quedan intactos. Decidir: borrar ou avisar (`risco_residual` ou aviso propio).
 - `.docx`: nomes de marcadores (`w:bookmarkStart w:name`), nomes de imaxes/formas (`wp:docPr name`), ecuacións
   (`m:t`), texto fonético (`w:ruby`), símbolos (`w:sym`).
-- `.odt`: obxectos incrustados (`Object N/`: gráficos, fórmulas, OLE), valores de variables e campos de usuario
+- `.odt`: valores de variables e campos de usuario
   (`office:string-value`), nomes de marcadores, seccións, táboas e marcos, `settings.xml`.
 - Os dous: OCR das imaxes (só se redactan QR e códigos de barras). Os controis de contido pérdense ao desenvolvelos.
 - `VERSION` segue en 1.1.2: subir a 1.1.3, notas da versión e paquete, cando o decida o usuario.

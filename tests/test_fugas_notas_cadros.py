@@ -595,6 +595,123 @@ class TestNotasECadrosOdt(_Base):
         self.assertNotIn("Thumbnails/thumbnail.png", _nomes(saida))
 
 
+# -- obxectos incrustados, gráficos e SmartArt ----------------------------------------
+
+def _png_qr(contido: str) -> bytes:
+    modulos = cv2.QRCodeEncoder.create().encode(contido)
+    con_marxe = np.pad(modulos, 4, constant_values=255)
+    grande = np.kron(con_marxe, np.ones((8, 8), dtype=np.uint8))
+    return cv2.imencode(".png", grande)[1].tobytes()
+
+
+def _avisos_non_anonimizado(informe: dict) -> list:
+    return [r for r in informe["risco_residual"] if r["tipo"] == "contido_non_anonimizado"]
+
+
+class TestObxectosEGraficos(_Base):
+    def _docx_con_ole(self, vista_previa: bytes) -> Path:
+        """Obxecto OLE incrustado (un Excel, por exemplo) coma o garda Word:
+        `w:object` cunha vista previa VML (`v:imagedata`) e o propio obxecto
+        (`o:OLEObject`) nun binario aparte (`word/embeddings`)."""
+        entrada = self.dir / "ole.docx"
+        doc = docx.Document()
+        p = doc.add_paragraph("Táboa incrustada: ")
+        p._p.append(parse_xml(
+            f'<w:r {NS}><w:object><v:shape id="Obx1" style="width:100pt;height:100pt">'
+            '<v:imagedata r:id="rIdProba1"/></v:shape>'
+            '<o:OLEObject Type="Embed" ProgID="Excel.Sheet.12" ShapeID="Obx1" DrawAspect="Content" '
+            'ObjectID="_1" r:id="rIdProba0"/></w:object></w:r>'))
+        doc.save(str(entrada))
+        _engadir_ao_paquete(entrada, [
+            ("word/embeddings/oleObject1.bin", f"Titular: {NOME}, DNI {DNI}".encode("utf-16-le"),
+             "application/vnd.openxmlformats-officedocument.oleObject",
+             "http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject", "document"),
+            ("word/media/vista.png", vista_previa, "Default:png=image/png",
+             "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", "document"),
+        ])
+        return entrada
+
+    def test_obxecto_ole_quitase_e_queda_a_sua_imaxe(self):
+        entrada = self._docx_con_ole(_png())
+        saida, _ = self._anonimizar(entrada, copia_md=False)
+        self.assertNotIn(APELIDOS.encode("utf-16-le").decode("utf-8", errors="ignore"), _todo_o_paquete(saida))
+        self.assertFalse(any(n.startswith("word/embeddings/") for n in _nomes(saida)))
+        corpo = _parte(saida, "word/document.xml")
+        self.assertNotIn("OLEObject", corpo)
+        self.assertIn("v:imagedata", corpo, "a imaxe do obxecto queda")
+        self.assertIn("word/media/vista.png", _nomes(saida))
+        with zipfile.ZipFile(saida) as zf:
+            self.assertEqual(zf.read("word/media/vista.png"), _png())
+        docx.Document(str(saida))
+
+    def test_obxecto_ole_cuxa_imaxe_e_un_qr(self):
+        entrada = self._docx_con_ole(_png_qr(f"DNI {DNI}"))
+        saida, _ = self._anonimizar(entrada, copia_md=False)
+        self.assertFalse(any(n.startswith("word/embeddings/") for n in _nomes(saida)))
+        with zipfile.ZipFile(saida) as zf:
+            imaxe = cv2.imdecode(np.frombuffer(zf.read("word/media/vista.png"), np.uint8), cv2.IMREAD_GRAYSCALE)
+        self.assertFalse(cv2.QRCodeDetector().detectMulti(imaxe)[0], "o QR queda tapado")
+
+    def test_grafico_e_smartart_avisanse(self):
+        entrada = self.dir / "grafico.docx"
+        doc = docx.Document()
+        doc.add_paragraph("Escrito cun gráfico e un organigrama.")
+        doc.save(str(entrada))
+        _engadir_ao_paquete(entrada, [
+            ("word/charts/chart1.xml", (
+                '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" '
+                'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:title><c:tx>'
+                f'<c:rich><a:p><a:r><a:t>Ingresos de {NOME}</a:t></a:r></a:p></c:rich></c:tx></c:title>'
+                '</c:chart></c:chartSpace>').encode(),
+             "application/vnd.openxmlformats-officedocument.drawingml.chart+xml",
+             "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart", "document"),
+            ("word/diagrams/data1.xml", (
+                '<dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" '
+                'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dgm:ptLst><dgm:pt modelId="1">'
+                f'<dgm:t><a:p><a:r><a:t>{NOME}</a:t></a:r></a:p></dgm:t></dgm:pt></dgm:ptLst>'
+                '</dgm:dataModel>').encode(),
+             "application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml",
+             "http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramData", "document"),
+        ])
+
+        saida = self.dir / "grafico.anonimizado.docx"
+        _texto, informe = anonimizar_e_gardar(str(entrada), str(saida), self.rexistro)
+
+        avisos = _avisos_non_anonimizado(informe)
+        self.assertEqual(len(avisos), 2, avisos)
+        self.assertTrue(all(a["confianza"] == "alta" for a in avisos))
+        textos = " ".join(a["texto"] for a in avisos)
+        self.assertIn("gráfico", textos)
+        self.assertIn("SmartArt", textos)
+
+    def test_documento_sen_graficos_non_avisa(self):
+        entrada = self.dir / "simple.docx"
+        doc = docx.Document()
+        doc.add_paragraph("Escrito sen nada máis.")
+        doc.save(str(entrada))
+        _texto, informe = anonimizar_e_gardar(str(entrada), str(self.dir / "simple.anon.docx"), self.rexistro)
+        self.assertEqual(_avisos_non_anonimizado(informe), [])
+
+    def test_obxecto_incrustado_odt_avisase(self):
+        from odf.draw import Object as ObxectoOdt
+        from odf.opendocument import OpenDocumentChart
+
+        doc = OpenDocumentText()
+        p = P(text="Escrito cun gráfico.")
+        marco = Frame(width="6cm", height="4cm", anchortype="paragraph")
+        marco.addElement(ObxectoOdt(href=doc.addObject(OpenDocumentChart())))
+        p.addElement(marco)
+        doc.text.addElement(p)
+        entrada = self.dir / "obxecto.odt"
+        doc.save(str(entrada))
+
+        _texto, informe = anonimizar_e_gardar(str(entrada), str(self.dir / "obxecto.anon.odt"), self.rexistro)
+
+        avisos = _avisos_non_anonimizado(informe)
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertEqual(avisos[0]["confianza"], "alta")
+
+
 # -- Reductor de tokens (mesmo motor de lectura e copia .md) ------------------------
 
 class TestReductor(_Base):
@@ -618,6 +735,27 @@ class TestReductor(_Base):
                 self.assertRegex(md, r"Declaración de PERSOA_\d+")
             else:
                 self.assertIn(APELIDOS, md)
+
+    def test_grafico_non_conta_coma_fuga_no_reductor(self):
+        """O .md do Reductor non leva o texto dos gráficos: o aviso do
+        Anonimizador sobre eles non se conta alí coma posible fuga."""
+        from anonimizador import conversor
+
+        cartafol = self.dir / "entrada"
+        cartafol.mkdir()
+        doc = docx.Document()
+        doc.add_paragraph("Escrito cun gráfico.")
+        doc.save(str(cartafol / "grafico.docx"))
+        _engadir_ao_paquete(cartafol / "grafico.docx", [(
+            "word/charts/chart1.xml",
+            b'<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"/>',
+            "application/vnd.openxmlformats-officedocument.drawingml.chart+xml",
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart", "document")])
+        saida = self.dir / "saida"
+        resultado = conversor.converter(str(cartafol), anonimizar=True, saida=str(saida), rexistro=self.rexistro)
+        md = "\n".join(p.read_text(encoding="utf-8") for p in saida.rglob("*.md"))
+        self.assertNotIn("posibles_fugas", md)
+        self.assertNotIn(conversor._liña_fugas(1).strip(), md)
 
 
 if __name__ == "__main__":

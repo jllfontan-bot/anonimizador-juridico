@@ -268,6 +268,54 @@ def _limpar_outras_partes_docx(documento) -> None:
                     elemento.set(atributo, "")
 
 
+_NS_O = "{urn:schemas-microsoft-com:office:office}"
+_RELS_OBXECTOS_DOCX = (RT.OLE_OBJECT, RT.PACKAGE, RT.CONTROL)
+
+
+def _quitar_obxectos_incrustados_docx(documento) -> None:
+    """Obxectos OLE (un Excel, un PDF, outro Word dentro do documento) e
+    controis ActiveX: o ficheiro incrustado pode levar calquera dato e non
+    se pode anonimizar. Quítase o obxecto (`o:OLEObject`, `w:objectEmbed`,
+    `w:objectLink`, `w:control`) e o seu ficheiro; queda a súa imaxe
+    (`v:imagedata`), que xa pasa polo detector de QR e códigos de barras
+    (`_redactar_imaxes_docx`). No documento vese igual; só deixa de
+    abrirse con dobre clic (1.1.3)."""
+    for parte in _partes_docx_con_texto(documento):
+        for elemento in list(parte.element.iter(
+            _NS_O + "OLEObject", qn("w:objectEmbed"), qn("w:objectLink"), qn("w:control"),
+        )):
+            elemento.getparent().remove(elemento)
+        for rid, relacion in list(parte.rels.items()):
+            if relacion.reltype in _RELS_OBXECTOS_DOCX:
+                parte.rels.pop(rid)
+
+
+_TEXTOS_NON_ANONIMIZADO = {
+    "grafico": "revisar.non_anonimizado_graficos",
+    "smartart": "revisar.non_anonimizado_smartart",
+    "obxecto": "revisar.non_anonimizado_obxectos",
+}
+
+
+def _avisos_non_anonimizado(contexto: dict | None) -> list:
+    """Avisos de alta confianza (cóntanse coma posibles fugas na revisión,
+    no resumo e na cabeceira do Reductor) para o contido que queda no
+    ficheiro sen anonimizar: gráficos e SmartArt (.docx), obxectos
+    incrustados (.odt). Ver `lectura._contido_non_anonimizado_docx`."""
+    if not contexto:
+        return []
+    return [
+        {
+            "tipo": "contido_non_anonimizado",
+            "texto": idioma.t(_TEXTOS_NON_ANONIMIZADO[clase], n=n),
+            "confianza": "alta",
+            "contexto": idioma.t("revisar.non_anonimizado_motivo"),
+        }
+        for clase, n in contexto.get("non_anonimizado", {}).items()
+        if n
+    ]
+
+
 def _limpar_outras_partes_odt(documento) -> None:
     """Autores en todo o documento (`dc:creator`: tamén o de cada cambio
     rexistrado, `text:tracked-changes`, non só o das anotacións), destino
@@ -668,6 +716,7 @@ def gardar_documento_estruturado(
         _limpar_comentarios_docx(contexto["documento"])
         _limpar_metadatos_docx(contexto["documento"])
         _limpar_outras_partes_docx(contexto["documento"])
+        _quitar_obxectos_incrustados_docx(contexto["documento"])
     else:
         _redactar_imaxes_odt(contexto["documento"])
         _limpar_anotacions_odt(contexto["documento"])
@@ -865,7 +914,7 @@ def anonimizar_texto_detallado(
         "riscos_mosaico": [
             {"tipo": r.tipo, "frase": r.frase, "detalle": r.detalle} for r in riscos_mosaico
         ],
-        "risco_residual": [
+        "risco_residual": _avisos_non_anonimizado(contexto) + [
             {"tipo": r.tipo, "texto": r.texto, "confianza": r.confianza, "contexto": r.contexto}
             for r in risco_residual
         ],

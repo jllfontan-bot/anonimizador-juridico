@@ -327,6 +327,12 @@ function recibir(evento, datos) {
 }
 
 // -- revisión -------------------------------------------------------------------
+function etiquetaFuga(tipo) {
+  if (tipo === "nome_en_orde_invertida") return "revisar.orde_invertida";
+  if (tipo === "contido_non_anonimizado") return "revisar.non_anonimizado";  // gráficos, SmartArt, obxectos
+  return "revisar.numero_solto";
+}
+
 function pintarRevision(d) {
   const s = $("revision");
   s.replaceChildren();
@@ -336,9 +342,11 @@ function pintarRevision(d) {
   if (d.fugas.length) {
     s.append(el("h2", {}, t("revisar.fugas_titulo")), el("p", {class: "mencions"}, t("revisar.fugas_texto")));
     for (const r of d.fugas) s.append(el("div", {class: "tarxeta marcada"},
-      el("strong", {}, t(r.tipo === "nome_en_orde_invertida" ? "revisar.orde_invertida" : "revisar.numero_solto")),
+      el("strong", {}, t(etiquetaFuga(r.tipo))),
       el("div", {class: "mencions"}, "“" + r.texto + "”"),
       el("div", {class: "motivo"}, "…" + r.contexto + "…"),
+      // Un gráfico non é un fragmento do texto: nada que engadir ao cadro.
+      r.tipo === "contido_non_anonimizado" ? null :
       el("button", {type: "button", class: "boton-secundario", style: "margin-top:6px;",
                     onclick: () => { fragmentos.value += (fragmentos.value && !fragmentos.value.endsWith("\n") ? "\n" : "") + r.texto + "\n"; }},
          t("engadir_ao_cadro"))));
@@ -465,7 +473,7 @@ function pintarResultado(evento, d) {
           f.revisado ? el("span", {class: "motivo"}, t("fugas_revisado"))
                      : el("button", {type: "button", class: "boton-secundario", onclick: () => revisarDocumento(f.id, erro)}, t("revisar_documento"))),
         ...f.fugas.map((r) => el("div", {class: "mencions"},
-          t(r.tipo === "nome_en_orde_invertida" ? "revisar.orde_invertida" : "revisar.numero_solto") + ": “" + r.texto + "”")),
+          t(etiquetaFuga(r.tipo)) + ": “" + r.texto + "”")),
         erro));
     }
   }

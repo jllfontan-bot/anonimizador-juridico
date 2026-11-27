@@ -312,6 +312,26 @@ def _normalizar_parte_docx(elemento_raiz) -> None:
     _quitar_copias_vml_docx(elemento_raiz)
 
 
+_TIPOS_NON_ANONIMIZADOS_DOCX = {
+    "application/vnd.openxmlformats-officedocument.drawingml.chart+xml": "grafico",
+    "application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml": "smartart",
+}
+
+
+def _contido_non_anonimizado_docx(documento) -> dict:
+    """Gráficos e SmartArt: o seu texto (títulos, series, caixas do
+    organigrama) non se le nin se anonimiza e queda no ficheiro de saída.
+    Non se borran (perderíase contido sen que se note): avísase na revisión
+    (`pipeline._avisos_non_anonimizado`). Os obxectos OLE non contan: ao
+    gardar quítase o ficheiro incrustado e queda só a súa imaxe."""
+    contas = {}
+    for parte in documento.part.package.iter_parts():
+        clase = _TIPOS_NON_ANONIMIZADOS_DOCX.get(parte.content_type)
+        if clase:
+            contas[clase] = contas.get(clase, 0) + 1
+    return contas
+
+
 class _ContedorParte:
     """Pai mínimo para un `Paragraph` de python-docx que non colga de
     ningún contedor da súa API (nota, cadro de texto): só fai falta `.part`."""
@@ -474,6 +494,7 @@ def cargar_documento_estruturado(ruta: str):
         return texto, {
             "tipo": "docx", "documento": documento,
             "paragrafos": paragrafos, "textos_orixinais": textos_orixinais,
+            "non_anonimizado": _contido_non_anonimizado_docx(documento),
         }
 
     if sufixo == ".odt":
@@ -481,9 +502,13 @@ def cargar_documento_estruturado(ruta: str):
         paragrafos = _paragrafos_odt(documento)
         textos_orixinais = [_texto_paragrafo_odt(p) for p in paragrafos]
         texto = "\n".join(textos_orixinais)
+        # Obxectos incrustados (`Object N/`: gráficos, fórmulas, outros
+        # documentos): non se len; avísase coma cos gráficos do .docx.
+        obxectos = len(documento.childobjects)
         return texto, {
             "tipo": "odt", "documento": documento,
             "paragrafos": paragrafos, "textos_orixinais": textos_orixinais,
+            "non_anonimizado": {"obxecto": obxectos} if obxectos else {},
         }
 
     if sufixo == ".pdf":
