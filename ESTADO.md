@@ -380,3 +380,42 @@ Detalle: a CLI do Reductor lanzada á man (fóra do lanzador) non atopa Tesserac
 - Anonimizador 1.1.2 (9PK1J429MNN5), envío 5 reenviado con capturas e pés corrixidos: «In certification / Pre-processing». Reductor 1.2.0 (9NMM4DRL6FCC), envío 3: «In certification» (enviado polo usuario antes).
 - A Store segue a servir os envíos anteriores (4 e 2) ata pasar a certificación (horas a 3 días hábiles).
 - Pendente: cando se publiquen, pasar a data a Joinup (sesión «Proyectos validados en portal») e merge a `main`; palabras clave do es-ES do Reductor baleiras (revisar na seguinte versión).
+
+## 1.1.3: fuga nas notas ao pé dos `.docx` (rama `claude/fuga-notas-docx-a41547`, dende `main` 0ae0cec, 27/11/2026)
+Achado (cun `.docx` sintético): unha nota ao pé cun nome e DNI quedou INTACTA en `word/footnotes.xml`; nin a revisión
+(`risco_residual`) nin a copia `.md` a viron, e a chamada `w:footnoteReference` desapareceu do corpo. Afecta á 1.1.2
+publicada (`msix-v1.1.2`). Causa da chamada perdida: ao reescribir cada run, `CT_R.text = …` (python-docx) borra todo
+o que non é texto (chamadas a notas, cadros de texto, debuxos, campos).
+Plan (Modelo: Opus · Esfuerzo: alto; unha sesión):
+1. Tests que fallan agora (datos inventados): notas ao pé e finais, cadros de texto VML e DrawingML, `.docx` e `.odt`.
+2. Ler e anonimizar esas partes; conservar a chamada; incluílas na copia `.md`; revisión e reescritura aliñadas.
+3. O que non se poida tratar con seguridade bórrase ou avísase; nunca queda intacto sen aviso.
+4. Inventario doutras partes con texto do `.docx`/`.odt`: corrixir as fugas claras e listar o resto aquí.
+5. Efecto no Reductor (`conversor.py`, `copia_md.py`).
+Feito cando: tests novos e suite completa OK, este apartado actualizado e commit local. Sen push, sen etiquetas, sen subir `VERSION`.
+Feito (27/11/2026, `lectura.py`, `pipeline.py`, `copia_md.py`; tests en `tests/test_fugas_notas_cadros.py`, 15, fallaban antes):
+- `.docx`: notas ao pé e finais lense, anonimízanse e van á copia `.md` (apartado «notas ao pé, notas finais e cadros
+  de texto»); consérvanse a chamada e a marca. Cadros de texto VML e DrawingML: lense e anonimízanse; quítase a
+  copia VML (`mc:Fallback`) que leva texto. Reescribir un run xa non borra o que non é texto (antes perdíanse chamadas
+  a notas, cadros, IMAXES no mesmo parágrafo ca un nome, campos e saltos de páxina).
+- `.docx`, outras fugas corrixidas: controis de contido (`w:sdt`, en liña e de bloque) e `smartTag`/`customXml`
+  desenvólvense (antes o seu texto non se lía e quedaba intacto); campos con instrución non segura (`HYPERLINK
+  "mailto:…"`, `AUTHOR`, `MERGEFIELD`, formularios…) quedan só co resultado, que se anonimiza (`PAGE`, `REF`, `TOC`,
+  ligazóns internas… seguen sendo campo); quítanse `people.xml`, glosario, datos XML personalizados e miniatura;
+  baléiranse `docProps/custom.xml`, o título en `app.xml` (`TitlesOfParts`) e o texto alternativo (`descr`, `title`);
+  quítanse de `settings.xml` as variables do documento, o modelo adxunto (ruta co usuario) e a combinación de correspondencia.
+- `.odt`: a nota e o cadro de texto xa non se len dúas veces nin se converten en texto solto ao reescribir (antes
+  tamén se borraban as imaxes dun parágrafo con cambios); baléiranse os autores de cambios rexistrados
+  (`dc:creator` fóra das anotacións), os destinos `mailto:`, `svg:title`/`svg:desc` e quítase a miniatura.
+- Reductor: mesmo motor; as notas e cadros entran no `.md` nos dous modos (anonimizando, anonimizadas).
+- Suite completa (27/11/2026, `.venv` do repo público; o da carpeta privada non ten `bs4`): 1331 tests OK (1 omitido), 6 min.
+- Comprobado en LibreOffice (conversión a HTML): as saídas abren, coas notas, a súa chamada e os cadros. Sen probar en Word.
+Pendente (inventario, NON corrixido; sen aviso hoxe):
+- `.docx`: gráficos (`word/charts`, co seu libro incrustado), SmartArt (`word/diagrams`) e obxectos OLE
+  (`word/embeddings`): non se len e quedan intactos. Decidir: borrar ou avisar (`risco_residual` ou aviso propio).
+- `.docx`: nomes de marcadores (`w:bookmarkStart w:name`), nomes de imaxes/formas (`wp:docPr name`), ecuacións
+  (`m:t`), texto fonético (`w:ruby`), símbolos (`w:sym`).
+- `.odt`: obxectos incrustados (`Object N/`: gráficos, fórmulas, OLE), valores de variables e campos de usuario
+  (`office:string-value`), nomes de marcadores, seccións, táboas e marcos, `settings.xml`.
+- Os dous: OCR das imaxes (só se redactan QR e códigos de barras). Os controis de contido pérdense ao desenvolvelos.
+- `VERSION` segue en 1.1.2: subir a 1.1.3, notas da versión e paquete, cando o decida o usuario.

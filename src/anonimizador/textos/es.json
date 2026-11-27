@@ -51,6 +51,7 @@
  "contrasinal.titulo": "Contraseña de reversión",
  "contrasinal.volver": "← Volver a la reversión controlada",
  "copia_md.cabeceiras": "cabeceras y pies de página",
+ "copia_md.notas": "notas al pie, notas finales y cuadros de texto",
  "copia_md.paxina": "página {n}",
  "desktop.sen_xanela": "No se pudo abrir la ventana del programa.\n\nMotivo: {motivo}\n\n¿Quieres abrirlo en el navegador en su lugar?\n(El programa funciona igual; solo cambia dónde se ve.)",
  "exp.contido": "Contenido de la carpeta",

@@ -17,18 +17,25 @@ from pathlib import Path, PurePosixPath
 
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml.ns import qn
+from docx.oxml.parser import OxmlElement
 from lxml import etree
 from odf import teletype
 from odf.dc import Creator as AutorAnotacionOdt
 from odf.dc import Description as DescricionMetaOdt
 from odf.dc import Subject as AsuntoMetaOdt
 from odf.dc import Title as TituloMetaOdt
+from odf.element import Element as ElementoOdtBase
 from odf.element import Text as TextoOdt
+from odf.namespaces import XLINKNS
 from odf.meta import InitialCreator as CreadorInicialMetaOdt
 from odf.meta import Keyword as PalabraClaveMetaOdt
 from odf.meta import PrintedBy as ImprimidoPorMetaOdt
 from odf.meta import UserDefined as PersonalizadoMetaOdt
+from odf.draw import A as LigazonDebuxoOdt
 from odf.office import Annotation as AnotacionOdt
+from odf.svg import Desc as DescricionSvgOdt
+from odf.svg import Title as TituloSvgOdt
+from odf.text import A as LigazonOdt
 from odf.text import P as ParagrafoOdt
 
 from . import codigos, etapas, idioma, imaxes, mosaic, ner, resolution
@@ -48,6 +55,7 @@ from .lectura import (  # noqa: F401
     _agrupar_liñas_por_paragrafo,
     _aplicar_substitucions_a_texto,
     _cabeceiras_e_pes_docx,
+    _e_estrutura_odt,
     _fillos_de_texto_odt,
     _limpar_autores_de_cambios_docx,
     _paragrafos_de_taboa_docx,
@@ -55,6 +63,7 @@ from .lectura import (  # noqa: F401
     _paragrafos_dun_contedor_docx,
     _paragrafos_odt,
     _partes_docx_con_texto,
+    _ten_estruturas_odt,
     _texto_fillo_odt,
     _texto_paragrafo_odt,
     cargar_documento_estruturado,
@@ -188,9 +197,95 @@ def _limpar_metadatos_docx(documento) -> None:
         for elemento in arbore.iter():
             if etree.QName(elemento).localname in ("Company", "Manager"):
                 elemento.text = ""
+            # Word copia aquí o título do documento (1.1.3).
+            if etree.QName(elemento).localname == "TitlesOfParts":
+                for valor in elemento.iter():
+                    if etree.QName(valor).localname in ("lpstr", "lpwstr"):
+                        valor.text = ""
         part._blob = etree.tostring(
             arbore, xml_declaration=True, encoding="UTF-8", standalone=True
         )
+
+
+_REL_OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+_RELS_QUE_SE_QUITAN_DOCX = (
+    # Lista de persoas (autores de comentarios e cambios, co seu correo).
+    "http://schemas.microsoft.com/office/2011/relationships/people",
+    # Glosario: bloques de creación e autotexto gardados no documento; non se
+    # ven nin se len.
+    _REL_OFFICE + "glossaryDocument",
+    # Datos XML personalizados: os controis de contido ligados a eles
+    # (`w:dataBinding`) volverían encher o texto co dato orixinal ao abrir.
+    _REL_OFFICE + "customXml",
+)
+_REL_MINIATURA = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"
+_NS_VT = "{http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes}"
+_O_TITLE = "{urn:schemas-microsoft-com:office:office}title"
+
+
+def _limpar_outras_partes_docx(documento) -> None:
+    """Outras partes do paquete con datos que non son texto do documento
+    (1.1.3): lista de persoas, glosario e datos XML personalizados
+    (quítanse), miniatura da primeira páxina (quítase), propiedades
+    personalizadas (`docProps/custom.xml`: baléiranse os valores de texto),
+    variables do documento, modelo adxunto (a súa ruta leva o usuario de
+    Windows) e combinación de correspondencia en `word/settings.xml`
+    (quítanse) e texto alternativo de imaxes e cadros (`descr`, `title`;
+    Word antigo gardaba aí a ruta do ficheiro: baléirase)."""
+    parte_documento = documento.part
+    for rid, relacion in list(parte_documento.rels.items()):
+        if relacion.reltype in _RELS_QUE_SE_QUITAN_DOCX:
+            parte_documento.rels.pop(rid)
+            continue
+        if relacion.reltype == RT.SETTINGS and not relacion.is_external:
+            axustes = relacion.target_part
+            for etiqueta in ("w:docVars", "w:attachedTemplate", "w:mailMerge"):
+                for elemento in list(axustes.element.iter(qn(etiqueta))):
+                    elemento.getparent().remove(elemento)
+            for rid_axuste, relacion_axuste in list(axustes.rels.items()):
+                if relacion_axuste.is_external:
+                    axustes.rels.pop(rid_axuste)
+
+    paquete = parte_documento.package
+    for rid, relacion in list(paquete.rels.items()):
+        if relacion.reltype == _REL_MINIATURA:
+            paquete.rels.pop(rid)
+
+    for part in paquete.iter_parts():
+        if part.partname != "/docProps/custom.xml":
+            continue
+        arbore = etree.fromstring(part.blob)
+        for elemento in arbore.iter(_NS_VT + "lpwstr", _NS_VT + "lpstr", _NS_VT + "bstr"):
+            elemento.text = ""
+        part._blob = etree.tostring(arbore, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+    for parte in _partes_docx_con_texto(documento):
+        for elemento in parte.element.iter():
+            if not isinstance(elemento.tag, str):
+                continue
+            for atributo in ("descr", "title", "alt", _O_TITLE):
+                if elemento.get(atributo):
+                    elemento.set(atributo, "")
+
+
+def _limpar_outras_partes_odt(documento) -> None:
+    """Autores en todo o documento (`dc:creator`: tamén o de cada cambio
+    rexistrado, `text:tracked-changes`, non só o das anotacións), destino
+    `mailto:` das ligazóns (o texto visible xa se anonimiza), texto
+    alternativo de marcos e imaxes (`svg:title`, `svg:desc`) e miniatura
+    da primeira páxina (`Thumbnails/thumbnail.png`, que odfpy conserva ao
+    gardar) -- 1.1.3."""
+    for clase in (AutorAnotacionOdt, TituloSvgOdt, DescricionSvgOdt):
+        for elemento in documento.getElementsByType(clase):
+            while elemento.childNodes:
+                elemento.childNodes[0].parentNode = None
+                del elemento.childNodes[0]
+    for clase in (LigazonOdt, LigazonDebuxoOdt):
+        for ligazon in documento.getElementsByType(clase):
+            destino = ligazon.getAttrNS(XLINKNS, "href") or ""
+            if destino.lower().startswith("mailto:"):
+                ligazon.setAttrNS(XLINKNS, "href", "mailto:")
+    documento.thumbnail = None
 
 
 def _limpar_anotacions_odt(documento) -> None:
@@ -276,6 +371,38 @@ def _limites_paragrafos(textos: list) -> list:
     return limites
 
 
+_FILLOS_TEXTO_RUN_DOCX = tuple(qn(t) for t in ("w:t", "w:tab", "w:cr", "w:noBreakHyphen", "w:ptab", "w:br"))
+
+
+def _escribir_texto_anaco_docx(anaco, texto_novo: str) -> None:
+    """Cambia o texto dun `w:r` SEN tocar o que non é texto. O setter de
+    python-docx (`CT_R.text = ...`) baleira o run enteiro: borraba a chamada
+    a unha nota (`w:footnoteReference`), a súa marca (`w:footnoteRef`), cadros
+    de texto (`w:pict`, `mc:AlternateContent`), imaxes (`w:drawing`), partes
+    de campos (`w:fldChar`, `w:instrText`) e saltos de páxina -- e facíao
+    en TODOS os runs de cada parágrafo, cambiase o seu texto ou non (1.1.3).
+    Agora só se reescribe se o texto cambia, e só os fillos que dan texto
+    (`w:t`, `w:tab`, saltos de liña...); o texto novo vai onde estaba o
+    primeiro deles (ou ao final do run, se non tiña ningún)."""
+    if anaco.text == texto_novo:
+        return
+    textuais = [
+        fillo for fillo in anaco
+        if fillo.tag in _FILLOS_TEXTO_RUN_DOCX and (fillo.tag == qn("w:t") or str(fillo))
+    ]
+    temporal = OxmlElement("w:r")
+    temporal.text = texto_novo
+    novos = list(temporal)
+    if textuais:
+        for novo in novos:
+            textuais[0].addprevious(novo)
+        for vello in textuais:
+            anaco.remove(vello)
+    else:
+        for novo in novos:
+            anaco.append(novo)
+
+
 def _substituir_texto_paragrafo_docx(paragrafo, texto_novo: str) -> None:
     """Reserva: todo o parágrafo queda co formato do primeiro "anaco".
     Úsase só cando non se poden aplicar substitucións por tramos (ex. o
@@ -289,9 +416,9 @@ def _substituir_texto_paragrafo_docx(paragrafo, texto_novo: str) -> None:
         if texto_novo:
             paragrafo.add_run(texto_novo)
         return
-    anacos[0].text = texto_novo
+    _escribir_texto_anaco_docx(anacos[0], texto_novo)
     for anaco in anacos[1:]:
-        anaco.text = ""
+        _escribir_texto_anaco_docx(anaco, "")
 
 
 def _aplicar_substitucions_paragrafo_docx(paragrafo, substitucions_locais: list) -> None:
@@ -304,7 +431,7 @@ def _aplicar_substitucions_paragrafo_docx(paragrafo, substitucions_locais: list)
     textos = [a.text for a in anacos]
     novos = _distribuir_por_anacos(textos, substitucions_locais)
     for anaco, novo in zip(anacos, novos):
-        anaco.text = novo
+        _escribir_texto_anaco_docx(anaco, novo)
 
 
 def _substituir_texto_paragrafo_odt(paragrafo, texto_novo: str) -> None:
@@ -319,12 +446,53 @@ def _substituir_texto_paragrafo_odt(paragrafo, texto_novo: str) -> None:
     de disco; manipular `childNodes` directamente evita ese fallo.
 
     `teletype.addTextToElement` volve escribir os "\\n", "\\t" e espazos
-    repetidos coma salto, tabulador e `text:s` (ver `_texto_fillo_odt`)."""
+    repetidos coma salto, tabulador e `text:s` (ver `_texto_fillo_odt`).
+
+    As notas, marcos e debuxos (`_e_estrutura_odt`, 1.1.3) non se perden:
+    sepáranse antes de baleirar o parágrafo e volven ao final del (os
+    seus parágrafos trátanse por separado)."""
+    estruturas = []
     for fillo in _fillos_de_texto_odt(paragrafo):
+        estruturas.extend(_estruturas_de_odt(fillo))
         fillo.parentNode = None
         paragrafo.childNodes.remove(fillo)
     if texto_novo:
         teletype.addTextToElement(paragrafo, texto_novo)
+    for estrutura in estruturas:
+        pai = estrutura.parentNode
+        if pai is not None and estrutura in pai.childNodes:
+            pai.childNodes.remove(estrutura)
+        estrutura.parentNode = None
+        paragrafo.addElement(estrutura, check_grammar=False)
+
+
+def _estruturas_de_odt(no) -> list:
+    """`no` se é unha estrutura (`_e_estrutura_odt`) ou as de máis arriba
+    que leve dentro (nunha nota dentro dun span, por exemplo)."""
+    if _e_estrutura_odt(no):
+        return [no]
+    if not hasattr(no, "childNodes"):
+        return []
+    resultado = []
+    for fillo in no.childNodes:
+        resultado.extend(_estruturas_de_odt(fillo))
+    return resultado
+
+
+def _substitucions_dun_tramo(substitucions_locais: list, inicio: int, fin: int) -> list:
+    """As substitucións que tocan o tramo [inicio, fin), en coordenadas do
+    tramo -- co mesmo criterio ca `_distribuir_por_anacos`: o texto novo vai
+    onde empeza a mención; o resto do que cubre, baleiro."""
+    resultado = []
+    for s_inicio, s_fin, s_texto in substitucions_locais:
+        if s_fin <= inicio or s_inicio >= fin:
+            continue
+        resultado.append((
+            max(s_inicio, inicio) - inicio,
+            min(s_fin, fin) - inicio,
+            s_texto if s_inicio >= inicio else "",
+        ))
+    return resultado
 
 
 def _aplicar_substitucions_paragrafo_odt(paragrafo, substitucions_locais: list) -> None:
@@ -339,25 +507,39 @@ def _aplicar_substitucions_paragrafo_odt(paragrafo, substitucions_locais: list) 
     Un salto, tabulador ou `text:s` fillo directo (ver `_texto_fillo_odt`)
     queda tal cal se ningunha substitución o toca; se o cobre unha, cámbiase
     polo seu texto novo (baleiro ou o código, se a mención empeza nel)."""
-    fillos = _fillos_de_texto_odt(paragrafo)
+    _aplicar_substitucions_fillos_odt(paragrafo, _fillos_de_texto_odt(paragrafo), substitucions_locais)
+
+
+def _aplicar_substitucions_fillos_odt(pai, fillos: list, substitucions_locais: list) -> None:
+    """Ver `_aplicar_substitucions_paragrafo_odt`. Un fillo que non cambia
+    non se toca. Unha nota, marco ou debuxo (`_e_estrutura_odt`) non aporta
+    texto e non se toca nunca; un span que leva dentro algún deles trátase
+    coma o parágrafo, fillo a fillo, para non convertelo en texto solto."""
     if not fillos:
         return
     textos = [_texto_fillo_odt(fillo) for fillo in fillos]
     novos = _distribuir_por_anacos(textos, substitucions_locais)
+    cursor = 0
     for fillo, texto, novo in zip(fillos, textos, novos):
+        inicio, cursor = cursor, cursor + len(texto)
+        if novo == texto or not isinstance(fillo, (TextoOdt, ElementoOdtBase)):
+            continue
         if isinstance(fillo, TextoOdt):
             fillo.data = novo
+        elif _e_estrutura_odt(fillo):
+            continue
         elif fillo.qname in _QNAMES_ESPAZADO_ODT:
-            if novo == texto:
-                continue
-            indice = paragrafo.childNodes.index(fillo)
+            indice = pai.childNodes.index(fillo)
             fillo.parentNode = None
             if novo:
                 nodo = TextoOdt(novo)
-                nodo.parentNode = paragrafo
-                paragrafo.childNodes[indice] = nodo
+                nodo.parentNode = pai
+                pai.childNodes[indice] = nodo
             else:
-                del paragrafo.childNodes[indice]
+                del pai.childNodes[indice]
+        elif _ten_estruturas_odt(fillo):
+            _aplicar_substitucions_fillos_odt(
+                fillo, list(fillo.childNodes), _substitucions_dun_tramo(substitucions_locais, inicio, cursor))
         else:
             while fillo.childNodes:
                 fillo.childNodes[0].parentNode = None
@@ -485,10 +667,12 @@ def gardar_documento_estruturado(
         _limpar_hyperlinks_mailto_docx(contexto["documento"])
         _limpar_comentarios_docx(contexto["documento"])
         _limpar_metadatos_docx(contexto["documento"])
+        _limpar_outras_partes_docx(contexto["documento"])
     else:
         _redactar_imaxes_odt(contexto["documento"])
         _limpar_anotacions_odt(contexto["documento"])
         _limpar_metadatos_odt(contexto["documento"])
+        _limpar_outras_partes_odt(contexto["documento"])
 
     contexto["documento"].save(str(ruta_saida))
 

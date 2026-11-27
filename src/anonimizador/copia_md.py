@@ -373,13 +373,27 @@ def _docx(contexto: dict, textos: list) -> str:
             ))
         elif fillo.tag == qn("w:tbl"):
             bloques.append(_taboa_docx(Table(fillo, documento), texto_de))
-    cabeceiras = [
-        texto_de[p._p]
-        for contedor in _cabeceiras_e_pes_docx(documento)
+    paragrafos_cabeceiras = [
+        p for contedor in _cabeceiras_e_pes_docx(documento)
         for p in _paragrafos_dun_contedor_docx(contedor)
-        if p._p in texto_de
     ]
-    return _engadir_cabeceiras(_unir_bloques(bloques), cabeceiras)
+    cabeceiras = [texto_de[p._p] for p in paragrafos_cabeceiras if p._p in texto_de]
+    # Notas ao pé e finais, cadros de texto... (1.1.3): os parágrafos que non
+    # colgan do corpo nin das cabeceiras van nun apartado propio, na orde en
+    # que se len. Antes non chegaban á copia.
+    emitidos = {p._p for p in _paragrafos_dun_contedor_docx(documento)}
+    emitidos.update(p._p for p in paragrafos_cabeceiras)
+    notas = [t for p, t in zip(contexto["paragrafos"], textos) if p._p not in emitidos]
+    return _engadir_cabeceiras(_engadir_notas(_unir_bloques(bloques), notas), cabeceiras)
+
+
+def _engadir_notas(corpo: str, textos: list) -> str:
+    bloques = [_limpar_bloque(t) for t in textos]
+    bloques = [b for b in bloques if b]
+    if not bloques:
+        return corpo
+    marca = f"<!-- {idioma.t('copia_md.notas')} -->"
+    return (corpo + "\n\n" if corpo else "") + marca + "\n\n" + "\n\n".join(bloques)
 
 
 # -- .odt -------------------------------------------------------------------
@@ -428,7 +442,10 @@ def _celas_odt(cela, texto_de: dict, usados: set) -> str:
             if id(fillo) in texto_de:
                 usados.add(id(fillo))
                 textos.append(texto_de[id(fillo)])
-            elif isinstance(fillo, ElementoOdt):
+            # Tamén dentro dun parágrafo xa usado: unha nota ou un cadro de
+            # texto nunha cela leva os seus propios parágrafos (1.1.3); se
+            # non, quedaban sen usar e a táboa saía outra vez por eles.
+            if isinstance(fillo, ElementoOdt):
                 percorrer(fillo)
 
     percorrer(cela)
