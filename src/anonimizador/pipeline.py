@@ -5,6 +5,7 @@ inxesta -> deteccion -> resolucion de identidade -> rexistro -> substitucion
 
 from __future__ import annotations
 
+import bisect
 import gc
 import os
 import re
@@ -31,7 +32,7 @@ from odf.meta import UserDefined as PersonalizadoMetaOdt
 from odf.office import Annotation as AnotacionOdt
 from odf.text import P as ParagrafoOdt
 
-from . import codigos, etapas, idioma, imaxes, mosaic, ner, resolution
+from . import codigos, etapas, follas_anonimizadas, idioma, imaxes, mosaic, ner, resolution
 from .categoria_especial import escanear_categoria_especial
 from .risco_residual import escanear_risco_residual
 from .pdf_estrutura import _limites_paxinas, gardar_pdf_estruturado
@@ -80,7 +81,11 @@ _ETIQUETA_REDACCION = {
     "SEGURIDADE_SOCIAL": "SEGURIDADE_SOCIAL",
 }
 
-FORMATOS_CON_ESTRUTURA = (".docx", ".odt", ".pdf", *imaxes.FORMATOS)
+FORMATOS_CON_ESTRUTURA = (".docx", ".odt", ".pdf", *imaxes.FORMATOS, *follas_anonimizadas.FORMATOS)
+# O que o anonimizador sabe ler. As follas (.csv/.xlsx) non están en
+# `lectura.EXTENSIONS_SOPORTADAS`: no Reductor (sen anonimizar) segue lendoas
+# `formatos.follas`, que as converte en táboas Markdown.
+EXTENSIONS_ANONIMIZABLES = (*EXTENSIONS_SOPORTADAS, *follas_anonimizadas.FORMATOS)
 
 
 def conserva_formato(contexto: dict | None, ruta_saida: str) -> bool:
@@ -422,6 +427,9 @@ def gardar_documento_estruturado(
     if contexto["tipo"] == "pdf":
         gardar_pdf_estruturado(contexto, texto_final, ruta_saida, substitucions)
         return
+    if contexto["tipo"] in follas_anonimizadas.TIPOS:
+        follas_anonimizadas.gardar(contexto, texto_final, ruta_saida, substitucions)
+        return
 
     partes = texto_final.split("\n")
     paragrafos = contexto["paragrafos"]
@@ -500,6 +508,8 @@ def _limites_por_contexto(contexto: dict | None) -> list | None:
         return None
     if contexto["tipo"] == "pdf":
         return _limites_paxinas(contexto["paxinas"])
+    if contexto["tipo"] in follas_anonimizadas.TIPOS:
+        return follas_anonimizadas.limites(contexto)  # cela a cela
     # Por liña, non por parágrafo: unha mención que cruza un salto de liña
     # manual dentro do parágrafo ("Antía Varela" + Maiús+Intro + "Doval")
     # quitaríalle unha liña ao texto e `gardar_documento_estruturado` xa
@@ -518,9 +528,18 @@ def _clamp_substitucions_a_limites(substitucions: list, limites: list) -> list:
     primeira comprobación, mesmo SEN que un letrado editase nada a man).
     Cada anaco redáctase co MESMO código, así que nunca queda un anaco sen
     redactar."""
+    # Os límites van en orde e sen solaparse: buscar co bisect, non percorrer
+    # todos (unha folla de cálculo ten miles de celas e de substitucións).
+    fins = [b for _, b in limites]
     resultado = []
     for inicio, fin, novo in substitucions:
-        tocados = [(a, b) for (a, b) in limites if fin > a and inicio < b]
+        tocados = []
+        for i in range(bisect.bisect_right(fins, inicio), len(limites)):
+            a, b = limites[i]
+            if a >= fin:
+                break
+            if fin > a and inicio < b:
+                tocados.append((a, b))
         if len(tocados) <= 1:
             resultado.append((inicio, fin, novo))
             continue
@@ -826,7 +845,7 @@ def ruta_saida_por_defecto(
     persoas_do_documento: list | None = None,
     ruta_provisional_propia: str | None = None,
 ) -> str:
-    """Para .docx/.odt e .zip mantén a mesma extensión (conserva formato,
+    """Para .docx/.odt/.pdf/imaxes/.csv/.xlsx e .zip mantén a mesma extensión (conserva formato,
     ou estrutura de cartafoles no caso do zip), e un .md segue sendo .md;
     para calquera outro formato de entrada, garda coma .txt plano. Sen `cartafol_saida`, o
     ficheiro final vai canda o orixinal (comportamento de sempre); con el,
@@ -920,7 +939,7 @@ def listar_ficheiros_soportados(cartafol: str) -> tuple[list, list]:
 # posible homónimo saen igual ca sen o zip -- ver `nome_ficheiro_anonimizado`).
 
 MAX_DESCOMPRIMIDO = 2 * 1024**3  # bytes que un lote descomprime en total dos .zip (contra zip bombs)
-EXTENSIONS_ENTRADA = (*EXTENSIONS_SOPORTADAS, ".zip")  # o que se procesa dentro dun cartafol
+EXTENSIONS_ENTRADA = (*EXTENSIONS_ANONIMIZABLES, ".zip")  # o que se procesa dentro dun cartafol
 
 
 class ZipRexeitado(Exception):
@@ -1218,7 +1237,7 @@ def preparar_zip(
                     preparado.omitir(nome, "metadatos_macos")
                 elif sufixo == ".zip":
                     preparado.omitir(nome, "zip_dentro_de_zip")
-                elif sufixo not in EXTENSIONS_SOPORTADAS:
+                elif sufixo not in EXTENSIONS_ANONIMIZABLES:
                     preparado.omitir(nome, "formato")
                 elif info.flag_bits & 0x1:
                     raise ZipRexeitado("zip_cifrado")
@@ -1392,7 +1411,7 @@ def anonimizar_e_gardar(
 ) -> tuple:
     """Anonimiza `ruta_entrada` e garda en `ruta_saida`. Conserva o formato
     orixinal (incluída a mestura de formatos dentro de cada parágrafo)
-    cando a entrada é .docx/.odt E a saída pide a mesma extensión; en
+    cando a entrada é .docx/.odt/.pdf/imaxe/.csv/.xlsx E a saída pide a mesma extensión; en
     calquera outro caso garda coma texto plano. Con `copia_md`, garda
     ademais a copia Markdown (`markdown_ia.copia_do_anonimizador`) en
     `<ruta_saida>.md`."""

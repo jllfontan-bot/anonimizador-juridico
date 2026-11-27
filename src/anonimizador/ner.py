@@ -3088,6 +3088,7 @@ _PALABRA_CELA_NOME_RE = re.compile(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*\.?,?")
 _CELAS_NON_NOME = frozenset("""
 desierto desierta desiertos desiertas deserto deserta vacante vacantes anulado anulada anulada
 sin adjudicar non adxudicado non adxudicada no adjudicado no adjudicada ninguno ninguna
+total totais totales subtotal subtotais subtotales
 """.split())
 _SIGNOS_BORDO_CELA = " \t\n,;.:()"
 

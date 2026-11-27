@@ -232,7 +232,11 @@ PYTHONPATH=src python3 -m anonimizador.cli anonimizar \
 Sen `--saida`, o nome por defecto é `<entrada>.anonimizado.<extensión>` —
 para `.docx`/`.odt`/`.pdf` e as imaxes mantén a mesma extensión e conserva o
 formato orixinal (táboas, estilos, aliñamento; en PDF, tamén con texto
-escaneado); para `.txt` garda coma `.txt` plano. O nome e o DNI/NIE/pasaporte
+escaneado); para `.txt` garda coma `.txt` plano. Un `.csv` sae coma `.csv`
+(mesmo delimitador, filas e columnas, cela a cela) e un `.xlsx` coma `.xlsx`
+reconstruído desde cero só co contido anonimizado: o que non se copia
+(metadatos, gráficos, imaxes, nomes definidos, ligazóns, validacións...)
+queda borrado (`src/anonimizador/follas_anonimizadas.py`). O nome e o DNI/NIE/pasaporte
 dunha mesma persoa levan o MESMO código ("PERSOA_000001, con DNI
 PERSOA_000001").
 

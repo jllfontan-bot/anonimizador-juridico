@@ -49,7 +49,7 @@ from __future__ import annotations
 
 from typing import Callable, Iterable
 
-from . import aforro_ia, copia_md, titulos_pdf
+from . import aforro_ia, copia_md, follas_anonimizadas, titulos_pdf
 
 AFORRO = aforro_ia.Opcions()
 SEN_AFORRO = aforro_ia.Opcions(quitar_repetidas=False, unir_liñas=False, limpar_espazos=False)
@@ -73,6 +73,11 @@ def xerar(
         raise ValueError("O troceado non é desta cadea: faino quen escribe (conversor._escribir)")
     if xa_markdown:
         md = texto
+    elif contexto and contexto.get("tipo") in follas_anonimizadas.TIPOS:
+        try:
+            md = follas_anonimizadas.markdown(contexto, texto, substitucions)
+        except ValueError:  # texto editado que xa non casa coas celas
+            md = copia_md.xerar(None, texto)
     else:
         md = titulos_pdf.marcar_titulos_md(copia_md.xerar(contexto, texto, substitucions),
                                            contexto, texto, substitucions)

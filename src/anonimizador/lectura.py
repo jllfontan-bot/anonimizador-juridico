@@ -22,7 +22,7 @@ from odf.text import P as ParagrafoOdt
 from odf.text import S as EspazosOdt
 from odf.text import Tab as TabuladorOdt
 
-from . import imaxes
+from . import follas_anonimizadas, imaxes
 from .pdf_estrutura import cargar_pdf_estruturado
 
 # Qnames ODF reutilizados en varios sitios (percorrido de parágrafos e
@@ -271,6 +271,9 @@ def cargar_documento_estruturado(ruta: str):
 
     if sufixo in imaxes.FORMATOS:
         return imaxes.cargar(str(ruta_p))
+
+    if sufixo in follas_anonimizadas.FORMATOS:  # .csv/.xlsx: cela a cela, para escribilos de volta
+        return follas_anonimizadas.cargar(str(ruta_p))
 
     return ruta_p.read_text(encoding="utf-8"), None
 

@@ -138,7 +138,7 @@
  "inicio.reversion": "Reversión controlada de identidade →",
  "inicio.reversion_nota": "Un código coñecido → a identidade real.",
  "inicio.rexistro": "Cartafol do rexistro de correspondencias cifrado",
- "inicio.ruta": "Ficheiro OU cartafol a anonimizar (.txt, .md, .docx, .odt, .pdf ou unha imaxe .jpg, .png, .tif… — todos menos .txt conservan o formato e a extensión orixinais; un cartafol enteiro procesa cada documento soportado que atope dentro)",
+ "inicio.ruta": "Ficheiro OU cartafol a anonimizar (.txt, .md, .docx, .odt, .pdf, .csv, .xlsx ou unha imaxe .jpg, .png, .tif… — todos menos .txt conservan o formato e a extensión orixinais; un cartafol enteiro procesa cada documento soportado que atope dentro)",
  "inicio.ruta_exemplo": "/ruta/ao/documento.pdf",
  "inicio.subtitulo": "Substitúe nomes, DNI e demais datos persoais por códigos; as identidades reais quedan só no teu rexistro cifrado.",
  "inicio.titulo_pestana": "Anonimizador — novo documento",

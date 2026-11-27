@@ -2,7 +2,9 @@
 
 Estes lectores só valen no modo **sen anonimizar**. No modo anonimizado rexéitanse
 (`formatos.EXTENSIONS_SO_SEN_ANONIMIZAR`) ata que cada formato teña os seus tests de fuga (punto 6 do
-estudo). Este documento fixa dúas cousas:
+estudo). Excepción: o **Anonimizador** (non o Reductor) xa anonimiza `.csv` e `.xlsx` conservando o
+formato, con `follas_anonimizadas.py` (non con estes lectores); ver «Feito no anonimizador» en cada
+sección e `tests/test_fugas_follas.py`. Este documento fixa dúas cousas:
 
 1. **Que le hoxe o modo sen anonimizar** (decisión: o que ve a persoa ao abrir o arquivo, máis os
    comentarios; nunca metadatos).
@@ -35,6 +37,27 @@ forma de marcar "isto estaba agochado". Os metadatos do arquivo non son contido 
 | Datos externos / ligazóns a outros libros (`externalLinks`) | Non se len | Revisar: rutas con nome de usuario (`C:\Users\Ana...`) |
 | Cor e estilo das celas; o formato dos números SI se aplica (millares, decimais, moeda, `%`, ceros á esquerda) | Só o formato numérico | — |
 
+**Feito no anonimizador** (`follas_anonimizadas.py`, 27/11/2026). O `.xlsx` de saída **constrúese de novo**
+con openpyxl e só leva o que se copia expresamente (lista branca); todo o demais queda borrado, porque
+nunca se copia o paquete orixinal:
+
+| Escondite | Que se fai |
+|---|---|
+| Follas agochadas e moi agochadas | Anonimízanse e seguen agochadas; o **nome da folla** tamén se anonimiza |
+| Filas e columnas agochadas | Anonimízanse; consérvase o estado agochado, ancho e alto |
+| Comentarios (notas) | Texto anonimizado; o autor bórrase |
+| `threadedComments` e `persons` | Borrados (o texto do fío que Excel deixa coma nota anonimízase coma un comentario) |
+| Metadatos (`core.xml`, `app.xml`, `custom.xml`) | Borrados (autor e último en modificar baleiros) |
+| Nomes definidos | Borrados (unha fórmula que os use queda co valor gardado) |
+| Gráficos, imaxes, formas, caixas de texto | Borrados |
+| Ligazóns (`hyperlink`) | Borradas: queda só o texto da cela, anonimizado |
+| Validacións, formato condicional, filtros | Borrados |
+| Cabeceiras e pés, configuración de impresión | Borrados |
+| Fórmulas | Só quedan as que levan funcións, números e referencias da mesma folla; as que levan texto literal, outra folla, outro libro ou nomes quedan co valor gardado, anonimizado; `CELL`/`INFO` (rutas co usuario do equipo) quedan baleiras |
+| Formato numérico con texto literal | Se o texto ten máis de tres letras, pasa a "General" |
+| Protección, `revisions`, `externalLinks`, macros | Borrados |
+| Números (teléfonos, DNI sen letra gardados coma número) | Pasan polo NER coma texto; se se tapan, a cela queda co código |
+
 ## .ods
 
 | Escondite | Modo sen anonimizar | Para o modo anonimizado |
@@ -53,6 +76,10 @@ forma de marcar "isto estaba agochado". Os metadatos do arquivo non son contido 
 
 Non ten escondites: é texto. Só a codificación (`utf-8`, `cp1252`, `latin-1`) e o delimitador, que
 se detectan. Un `.csv` anonimizado debería escribirse de novo con delimitador e codificación coñecidos.
+
+**Feito no anonimizador**: sae coma `.csv` co mesmo delimitador, fin de liña e codificación (UTF-8 con
+BOM se o anonimizado xa non cabe nela), as mesmas filas e columnas, cela a cela. As columnas con
+cabeceira de dato persoal ("Nombre", "Apellidos", "DNI/NIE"...) detéctanse coma nas táboas dos PDF.
 
 ## .pptx
 
@@ -120,6 +147,10 @@ se detectan. Un `.csv` anonimizado debería escribirse de novo con delimitador e
 
 - Todos entran sen anonimizar con `formatos.a_markdown(ruta)` / `formatos.convertir(ruta)`; os avisos
   (`Conversion.avisos`) hai que amosalos á persoa: neles vai o que se deixou fóra.
+- O Anonimizador non usa estes lectores para `.csv`/`.xlsx`: `lectura.cargar_documento_estruturado`
+  pásaos a `follas_anonimizadas.cargar` (cela a cela) e `pipeline.gardar_documento_estruturado` a
+  `follas_anonimizadas.gardar`. Non están en `lectura.EXTENSIONS_SOPORTADAS` (senón o Reductor deixaría
+  de convertelos en táboas), senón en `pipeline.EXTENSIONS_ANONIMIZABLES`.
 - En modo anonimizado: rexeitar `formatos.EXTENSIONS_SO_SEN_ANONIMIZAR` cun aviso, igual que o `.zip` deixa
   fóra o que non sabe revisar.
 - Follas grandes: pasar `dir_csv` (cartafol de saída) se se quere o `.csv` á parte; sen el a táboa sae

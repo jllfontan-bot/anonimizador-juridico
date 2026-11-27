@@ -380,3 +380,16 @@ Detalle: a CLI do Reductor lanzada á man (fóra do lanzador) non atopa Tesserac
 - Anonimizador 1.1.2 (9PK1J429MNN5), envío 5 reenviado con capturas e pés corrixidos: «In certification / Pre-processing». Reductor 1.2.0 (9NMM4DRL6FCC), envío 3: «In certification» (enviado polo usuario antes).
 - A Store segue a servir os envíos anteriores (4 e 2) ata pasar a certificación (horas a 3 días hábiles).
 - Pendente: cando se publiquen, pasar a data a Joinup (sesión «Proyectos validados en portal») e merge a `main`; palabras clave do es-ES do Reductor baleiras (revisar na seguinte versión).
+
+## Anonimizador: `.csv` e `.xlsx` conservan o formato (rama `claude/musing-gauss-b6bd22`, 27/11/2026)
+- Erro: un `.csv` saía coma `.anonimizado.txt` (entraba polo `read_text` de texto plano; cun `.csv` en cp1252, erro) e un `.xlsx` daba `UnicodeDecodeError`. Non estaban en `FORMATOS_CON_ESTRUTURA` nin tiñan lector propio. Ademais, nun `.csv` con columnas «Primer apellido | Nombre» os nomes quedaban á vista.
+- Feito: módulo novo `follas_anonimizadas.py` (sen NER). Cada cela é un tramo do texto (fila = liña, celas separadas por tabulador); as substitucións pártense por cela; as columnas con cabeceira de dato persoal van ao NER coma nas táboas dos PDF (`celas_datos_persoais`).
+  - `.csv` -> `.anonimizado.csv`: mesmo delimitador, fin de liña e codificación, mesmas filas e columnas.
+  - `.xlsx` -> `.anonimizado.xlsx` reconstruído desde cero (lista branca): valores, estilos, follas agochadas (co nome anonimizado), filas/columnas agochadas, celas combinadas e comentarios sen autor; borra metadatos, `threadedComments`/`persons`, nomes definidos, gráficos, imaxes, ligazóns, validacións, formato condicional, filtros, cabeceiras/pés e ligazóns externas. Fórmulas: só quedan as que non levan texto literal nin outras follas/libros/nomes; as demais, co valor gardado anonimizado; `CELL`/`INFO`, baleiras. Detalle en `formatos/ESCONDITES.md`.
+  - Tamén en cartafoles (`pipeline.EXTENSIONS_ANONIMIZABLES`), dentro de `.zip`, na web (automático e revisión) e na copia `.md` (táboa).
+  - `ner._CELAS_NON_NOME`: «Total», «Subtotal»... xa non se toman por nomes nunha columna «Nombre».
+  - `pipeline._clamp_substitucions_a_limites` busca con `bisect` (antes percorría todos os límites por substitución).
+- Non cambia: o Reductor segue lendo `.csv`/`.xlsx` con `formatos.follas` e, anonimizando, omíteos (`sen_proba_de_fugas`). `.ods` segue sen anonimizarse.
+- Probas: `tests/test_fugas_follas.py` (14; buscan os datos inventados en todo o paquete de saída). Fallan en `main`.
+- Para a seguinte versión: (1) recoñecer rutas con usuario (`C:\Users\AnaPena\...`) en calquera texto (o NER non as ve; nas follas só se evitou en `CELL`/`INFO`); (2) o Reductor anonimizando `.csv`/`.xlsx` con este módulo; (3) `.ods`; (4) un aviso na pantalla do que se borrou do `.xlsx` (hoxe bórrase sen aviso). Un `.csv` de 3.000 filas tarda ~40 s, case todo en `resolution` e spaCy (motor común).
+- Sen subir `VERSION`, sen push nin etiquetas.
