@@ -2,9 +2,10 @@
 
 Estes lectores só valen no modo **sen anonimizar**. No modo anonimizado rexéitanse
 (`formatos.EXTENSIONS_SO_SEN_ANONIMIZAR`) ata que cada formato teña os seus tests de fuga (punto 6 do
-estudo). Excepción: o **Anonimizador** (non o Reductor) xa anonimiza `.csv` e `.xlsx` conservando o
-formato, con `follas_anonimizadas.py` (non con estes lectores); ver «Feito no anonimizador» en cada
-sección e `tests/test_fugas_follas.py`. Este documento fixa dúas cousas:
+estudo). Excepción: as **follas de cálculo** (`.csv`, `.xlsx`, `.ods`) xa se anonimizan, no
+Anonimizador (conservando o formato) e no Reductor (o `.md`), con `follas_anonimizadas.py` (non con
+estes lectores); ver «Feito no anonimizador» en cada sección e `tests/test_fugas_follas.py`,
+`tests/test_fugas_follas_reductor.py` e `tests/test_fugas_ods.py`. Este documento fixa dúas cousas:
 
 1. **Que le hoxe o modo sen anonimizar** (decisión: o que ve a persoa ao abrir o arquivo, máis os
    comentarios; nunca metadatos).
@@ -53,10 +54,21 @@ nunca se copia o paquete orixinal:
 | Ligazóns (`hyperlink`) | Borradas: queda só o texto da cela, anonimizado |
 | Validacións, formato condicional, filtros | Borrados |
 | Cabeceiras e pés, configuración de impresión | Borrados |
-| Fórmulas | Só quedan as que levan funcións, números e referencias da mesma folla; as que levan texto literal, outra folla, outro libro ou nomes quedan co valor gardado, anonimizado; `CELL`/`INFO` (rutas co usuario do equipo) quedan baleiras |
+| Fórmulas | Só quedan as que levan funcións, números e referencias da mesma folla; as que levan texto literal, outra folla, outro libro ou nomes quedan co valor gardado, anonimizado; `CELL`/`INFO` (rutas co usuario do equipo) quedan baleiras, tamén sen texto literal (`=CELL(A1)`) |
+| Rutas co usuario (`C:\Users\Ana...`, `/home/ana/`, `\\servidor\usuarios\ana`) en calquera cela | O recoñecedor común `USUARIO` (`recognizers._RUTA_USUARIO`) tapa o segmento do usuario, coma en calquera formato. `CELL`/`INFO` seguen baleiras: a ruta leva tamén cartafoles e nome do arquivo |
 | Formato numérico con texto literal | Se o texto ten máis de tres letras, pasa a "General" |
 | Protección, `revisions`, `externalLinks`, macros | Borrados |
 | Números (teléfonos, DNI sen letra gardados coma número) | Pasan polo NER coma texto; se se tapan, a cela queda co código |
+
+**Avisos** (28/11/2026): todo o que o arquivo de saída xa non leva, ou leva cambiado, cóntase
+(`contexto["avisos"]` -> `informe["avisos_formato"]`, só cantidades) e amósase: na web (resultado
+automático, pantalla de revisión, confirmación e detalle dun `.zip`), na liña de comandos e nos avisos do
+Reductor (`follas_anonimizadas.textos_avisos`). Tamén se avisa de que hai contido agochado: anonimízase
+e segue agochado no arquivo, pero na copia `.md` vai á vista.
+
+**No Reductor anonimizando** (28/11/2026): o `.md` sae de `follas_anonimizadas.markdown` (todas as follas,
+tamén as agochadas, xa anonimizadas). O `.csv` á parte das follas grandes **non se escribe**: a táboa vai
+enteira no `.md`, cun aviso. Sen anonimizar, segue este lector (`formatos.follas`), sen cambios.
 
 ## .ods
 
@@ -71,6 +83,28 @@ nunca se copia o paquete orixinal:
 | Rexistro de cambios (`text:tracked-changes`) | Non se le | Borrar / aceptar cambios, como no .docx |
 | Imaxes incrustadas (`Pictures/`) e miniatura (`Thumbnails/thumbnail.png`: imaxe da primeira folla) | Non se len | Borrar a miniatura; OCR ou borrar as imaxes |
 | Estilos con nomes, `settings.xml` (último cursor, impresora, usuario) | Non se len | Revisar |
+
+**Feito no anonimizador** (`follas_anonimizadas.py`, 28/11/2026; tamén no Reductor anonimizando). Coma o
+`.xlsx`: o `.ods` de saída **constrúese de novo** con odfpy e só leva o que se copia expresamente:
+
+| Escondite | Que se fai |
+|---|---|
+| Follas agochadas | Anonimízanse e seguen agochadas (estilo de táboa xerado con `table:display="false"`); o nome da folla anonimízase |
+| Filas e columnas agochadas ou filtradas | Anonimízanse; consérvase o estado agochado, ancho e alto |
+| Celas combinadas (`number-columns/rows-spanned`) e o texto das celas cubertas | Consérvase a combinación; o texto das cubertas anonimízase coma calquera cela |
+| Anotacións | Texto anonimizado; `dc:creator` e `dc:date` borrados |
+| `meta.xml` | Borrado (queda só o xerador de odfpy) |
+| `settings.xml`, `Thumbnails/`, `Configurations2/`, `manifest.rdf` | Non se escriben |
+| Imaxes (`Pictures/`), gráficos e obxectos (`Object N/`), formas e caixas de texto (`draw:*`) | Borrados |
+| Ligazóns (`text:a`) | Borradas: queda o texto, anonimizado |
+| Rexistro de cambios (`table:tracked-changes`) | Borrado (o contido anterior das celas non pasa) |
+| Nomes definidos, validacións, filtros (`database-ranges`), formato condicional | Borrados |
+| Cabeceiras e pés (`styles.xml`), estilos con nome, formatos de número | Non se copian (as datas levan un formato de data xerado) |
+| Estilo das celas | Só letra (grosor, cursiva, cor, tamaño, subliñado), fondo, bordos, axuste, aliñación: atributos coñecidos con valores curtos, nunca texto |
+| Fórmulas | Só quedan as de funcións, números e referencias da mesma folla (`[.A1]`); o resto, co valor gardado anonimizado; `CELL`/`INFO`, baleiras |
+| Números | Pasan polo NER coma texto (canónico); se se tapan, a cela queda co código, coma texto |
+| Protección, macros (`Basic/`, `Scripts/`) | Non se copian |
+| Filas ou celas con contido repetidas máis de 10.000 veces | Erro (o documento non se garda): nunca se perde contido calado |
 
 ## .csv
 
@@ -147,17 +181,21 @@ cabeceira de dato persoal ("Nombre", "Apellidos", "DNI/NIE"...) detéctanse coma
 
 - Todos entran sen anonimizar con `formatos.a_markdown(ruta)` / `formatos.convertir(ruta)`; os avisos
   (`Conversion.avisos`) hai que amosalos á persoa: neles vai o que se deixou fóra.
-- O Anonimizador non usa estes lectores para `.csv`/`.xlsx`: `lectura.cargar_documento_estruturado`
+- O Anonimizador non usa estes lectores para `.csv`/`.xlsx`/`.ods`: `lectura.cargar_documento_estruturado`
   pásaos a `follas_anonimizadas.cargar` (cela a cela) e `pipeline.gardar_documento_estruturado` a
   `follas_anonimizadas.gardar`. Non están en `lectura.EXTENSIONS_SOPORTADAS` (senón o Reductor deixaría
-  de convertelos en táboas), senón en `pipeline.EXTENSIONS_ANONIMIZABLES`.
-- En modo anonimizado: rexeitar `formatos.EXTENSIONS_SO_SEN_ANONIMIZAR` cun aviso, igual que o `.zip` deixa
-  fóra o que non sabe revisar.
+  de convertelos en táboas sen anonimizar), senón en `pipeline.EXTENSIONS_ANONIMIZABLES`.
+- O Reductor anonimizando tampouco: `conversor._converter_documento` manda as follas
+  (`follas_anonimizadas.FORMATOS`) por `lectura.cargar_documento_estruturado` e o `.md` sae de
+  `markdown_ia.xerar` -> `follas_anonimizadas.markdown`; os avisos, de `follas_anonimizadas.textos_avisos`.
+- En modo anonimizado: rexeitar `formatos.EXTENSIONS_SO_SEN_ANONIMIZAR` (xa sen as follas) cun aviso,
+  igual que o `.zip` deixa fóra o que non sabe revisar.
 - Follas grandes: pasar `dir_csv` (cartafol de saída) se se quere o `.csv` á parte; sen el a táboa sae
   enteira e só se avisa.
   O conversor (`conversor.converter`, `csv_aparte=True` por defecto) pasa `dir_csv` ao lector de follas: o `.csv`
   queda canda o `.md`, no seu cartafol, e a súa ruta sae en `Resultado.csv` e nos avisos.
-- CUIDADO ao activar estes formatos anonimizando: o `.csv` á parte tamén hai que anonimizalo (o mesmo
-  tratamento ca cada cela do `.md`, e o seu nome, que leva o do ficheiro e o da folla). Mentres tanto,
-  `conversor._converter_documento` non pide `dir_csv` anonimizando e `tests/test_conversor.py`
-  (`test_anonimizando_non_escribe_csv`) comproba que ningún `.csv` sae nese modo.
+- O `.csv` á parte NON se escribe anonimizando (decisión 28/11/2026): habería que anonimizalo igual ca cada
+  cela, e tamén o seu nome (leva o do ficheiro e o da folla). A folla grande vai enteira no `.md`, cun
+  aviso sen nomes. `conversor._converter_documento` non pide `dir_csv` anonimizando e
+  `tests/test_conversor.py` (`test_anonimizando_non_escribe_csv`) e `tests/test_fugas_follas_reductor.py`
+  comproban que ningún `.csv` sae nese modo.
