@@ -380,6 +380,10 @@ def _converter_documento(doc: _Documento, anonimizar: bool, rexistro, revisar=No
     from . import pipeline  # só aquí: o modo sen anonimizar non carga o NER
 
     texto_anon, informe, substitucions = pipeline.anonimizar_texto_detallado(texto, rexistro, contexto=contexto)
+    # O aviso de gráficos, SmartArt e obxectos sen anonimizar é do documento
+    # de saída do Anonimizador: o .md do Reductor non leva ese contido.
+    informe["risco_residual"] = [
+        r for r in informe["risco_residual"] if r["tipo"] != "contido_non_anonimizado"]
     revisado = None
     if revisar is not None:
         revisado = revisar(str(doc.nome), texto, contexto, texto_anon, informe, substitucions)

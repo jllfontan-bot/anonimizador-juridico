@@ -47,7 +47,7 @@
   </p>
   {% for r in riscos_altos %}
   <div class="tarxeta marcada">
-    <strong>{{ t("revisar.orde_invertida") if r.tipo == "nome_en_orde_invertida" else t("revisar.numero_solto") }}</strong>
+    <strong>{{ t("revisar.orde_invertida") if r.tipo == "nome_en_orde_invertida" else (t("revisar.non_anonimizado") if r.tipo == "contido_non_anonimizado" else t("revisar.numero_solto")) }}</strong>
     <div class="mencions">"{{ r.texto }}"</div>
     <div class="motivo">…{{ r.contexto }}…</div>
   </div>

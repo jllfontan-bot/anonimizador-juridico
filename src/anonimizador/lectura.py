@@ -10,10 +10,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import docx
+from docx.opc.part import PartFactory, XmlPart
 from docx.oxml.ns import qn
+from docx.text.paragraph import Paragraph
 from odf import teletype
 from odf.element import Element as ElementoOdt
 from odf.element import Text as TextoOdt
+from odf.namespaces import DRAWNS, TEXTNS
 from odf.office import Annotation as AnotacionOdt
 from odf.opendocument import load as cargar_odt
 from odf.text import H as TituloOdt
@@ -34,6 +37,8 @@ _QNAME_SALTO_ODT = SaltoLiñaOdt().qname
 _QNAME_TABULADOR_ODT = TabuladorOdt().qname
 _QNAME_ESPAZOS_ODT = EspazosOdt().qname
 _QNAMES_ESPAZADO_ODT = (_QNAME_SALTO_ODT, _QNAME_TABULADOR_ODT, _QNAME_ESPAZOS_ODT)
+_QNAME_NOTA_ODT = (TEXTNS, "note")
+_QNAMES_ESTRUTURA_ODT = (_QNAME_NOTA_ODT, _QNAME_ANOTACION_ODT, _QNAME_PARAGRAFO_ODT, _QNAME_TITULO_ODT)
 
 
 def _paragrafos_dun_contedor_docx(contedor) -> list:
@@ -93,6 +98,7 @@ def _paragrafos_docx(documento) -> list:
     paragrafos = _paragrafos_dun_contedor_docx(documento)
     for contedor in _cabeceiras_e_pes_docx(documento):
         paragrafos.extend(_paragrafos_dun_contedor_docx(contedor))
+    paragrafos.extend(_paragrafos_extra_docx(documento, paragrafos))
     return paragrafos
 
 
@@ -145,11 +151,217 @@ def _limpar_autores_de_cambios_docx(elemento_raiz) -> None:
 
 def _partes_docx_con_texto(documento) -> list:
     """As partes .docx que poden conter texto de persoas: o documento
-    principal e as cabeceiras/pés de páxina con definición propia (as
-    mesmas que percorre `_cabeceiras_e_pes_docx`)."""
+    principal, as cabeceiras/pés de páxina (primeiro as que percorre
+    `_cabeceiras_e_pes_docx`, despois calquera outra do paquete, aínda que
+    ningunha sección a use: segue dentro do ficheiro) e as notas ao pé e
+    finais (`word/footnotes.xml`, `word/endnotes.xml`; 1.1.3: antes
+    quedaban intactas). Os comentarios trátanse á parte (baléiranse)."""
     partes = [documento.part]
     partes.extend(hf.part for hf in _cabeceiras_e_pes_docx(documento))
+    for tipos in (_TIPOS_CABECEIRA_PE_DOCX, _TIPOS_NOTAS_DOCX):
+        for parte in documento.part.package.iter_parts():
+            if parte.content_type in tipos and parte not in partes and hasattr(parte, "element"):
+                partes.append(parte)
     return partes
+
+
+# -- partes e estruturas do .docx fóra dos parágrafos "normais" (1.1.3) --------
+#
+# Caso real que o motivou: unha nota ao pé cun nome e un DNI quedaba intacta
+# en `word/footnotes.xml` (python-docx non le esa parte) e os cadros de texto
+# non se lían. Agora: (1) as notas cárganse coma XML; (2) os envoltorios que
+# agochan runs ao texto do parágrafo (controis de contido, etiquetas
+# intelixentes...) desenvólvense; (3) os campos con instrucións que poden
+# levar datos (HYPERLINK "mailto:...", AUTHOR...) quedan só co seu
+# resultado, que se le coma texto; (4) os parágrafos que non devolven os
+# contedores de python-docx (notas, cadros de texto) engádense ao final.
+
+_CT_WML = "application/vnd.openxmlformats-officedocument.wordprocessingml."
+_TIPOS_CABECEIRA_PE_DOCX = (_CT_WML + "header+xml", _CT_WML + "footer+xml")
+_TIPOS_NOTAS_DOCX = (_CT_WML + "footnotes+xml", _CT_WML + "endnotes+xml")
+
+# python-docx garda as partes que non coñece coma bytes (`Part`), sen XML que
+# se poida percorrer nin reescribir. Rexistradas coma `XmlPart`, cárganse
+# coma árbore (cos mesmos elementos `CT_P`/`CT_R` ca o corpo) e ao gardar
+# serialízase a árbore modificada.
+for _tipo in _TIPOS_NOTAS_DOCX:
+    PartFactory.part_type_for.setdefault(_tipo, XmlPart)
+
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+
+# Envoltorios cuxo contido son runs ou parágrafos normais, pero que
+# `paragraph.text`/`document.paragraphs` (python-docx) NON percorren: o seu
+# texto non se lía e quedaba intacto na saída. Desenvólvense (o contido
+# pasa ao sitio do envoltorio); as propiedades do envoltorio descártanse.
+_ENVOLTORIOS_DOCX = {
+    _W + "sdt": _W + "sdtContent",   # control de contido (en liña, de bloque, de fila ou de cela)
+    _W + "smartTag": None,
+    _W + "customXml": None,
+    _W + "dir": None,
+    _W + "bdo": None,
+}
+_PROPIEDADES_ENVOLTORIOS_DOCX = (_W + "smartTagPr", _W + "customXmlPr")
+
+# Campos que se conservan coma campo: a súa instrución non leva texto do
+# usuario (números de páxina, datas, referencias cruzadas, índices). O seu
+# resultado, se é un campo complexo, son runs normais e lese coma texto.
+_CAMPOS_SEGUROS_DOCX = {
+    "PAGE", "NUMPAGES", "SECTIONPAGES", "SECTION", "SEQ", "DATE", "TIME",
+    "CREATEDATE", "SAVEDATE", "PRINTDATE", "EDITTIME", "NUMWORDS", "NUMCHARS",
+    "LISTNUM", "AUTONUM", "AUTONUMLGL", "AUTONUMOUT", "REF", "PAGEREF",
+    "NOTEREF", "STYLEREF", "TOC", "INDEX", "TOA",
+}
+# `w:fldSimple` garda o resultado DENTRO do campo, onde non se le: só se
+# conserva se o resultado é un número (o resto desenvólvese en runs normais).
+_CAMPOS_SIMPLES_SEGUROS_DOCX = {"PAGE", "NUMPAGES", "SECTIONPAGES", "SECTION"}
+
+
+def _palabra_campo(instrucion: str) -> str:
+    partes = instrucion.strip().split()
+    return partes[0].upper().lstrip("\\") if partes else ""
+
+
+def _campo_seguro(instrucion: str) -> bool:
+    """Un `HYPERLINK \\l "marcador"` só leva a un marcador do propio
+    documento (as entradas dun índice, por exemplo): sen enderezo, seguro."""
+    partes = instrucion.strip().split()
+    if len(partes) > 1 and partes[0].upper() == "HYPERLINK" and partes[1] == "\\l":
+        return True
+    return _palabra_campo(instrucion) in _CAMPOS_SEGUROS_DOCX
+
+
+def _desenvolver(elemento, contido) -> None:
+    """Pon os fillos de `contido` no sitio de `elemento` e quita `elemento`
+    (con `contido` None, só o quita)."""
+    pai = elemento.getparent()
+    if pai is None:
+        return
+    for fillo in list(contido) if contido is not None else []:
+        if fillo.tag in _PROPIEDADES_ENVOLTORIOS_DOCX:
+            continue
+        elemento.addprevious(fillo)
+    pai.remove(elemento)
+
+
+def _desenvolver_envoltorios_docx(elemento_raiz) -> None:
+    for elemento in list(elemento_raiz.iter(*_ENVOLTORIOS_DOCX)):
+        etiqueta_contido = _ENVOLTORIOS_DOCX[elemento.tag]
+        contido = elemento if etiqueta_contido is None else elemento.find(etiqueta_contido)
+        _desenvolver(elemento, contido)
+
+
+def _desligar_campos_docx(elemento_raiz) -> None:
+    """Campos complexos (`w:fldChar` begin/separate/end + `w:instrText`) e
+    simples (`w:fldSimple`): a instrución non se le coma texto, pero queda no
+    ficheiro (`HYPERLINK "mailto:..."`, `AUTHOR`, `MERGEFIELD`, a ruta dun
+    `INCLUDETEXT`...). Os que non están en `_CAMPOS_SEGUROS_DOCX` quedan só
+    co seu resultado (coma "desvincular campo" en Word); os datos do
+    formulario (`w:ffData`, texto por defecto) van co `w:fldChar` inicial."""
+    pila, quitar = [], []
+    for elemento in elemento_raiz.iter(_W + "fldChar", _W + "instrText"):
+        if elemento.tag == _W + "instrText":
+            if pila and pila[-1]["fase"] == "instrucion":
+                pila[-1]["elementos"].append(elemento)
+                pila[-1]["instrucion"].append(elemento.text or "")
+            else:
+                quitar.append(elemento)
+            continue
+        tipo = elemento.get(_W + "fldCharType")
+        if tipo == "begin":
+            pila.append({"elementos": [elemento], "instrucion": [], "fase": "instrucion"})
+        elif not pila:
+            quitar.append(elemento)
+        elif tipo == "separate":
+            pila[-1]["elementos"].append(elemento)
+            pila[-1]["fase"] = "resultado"
+        elif tipo == "end":
+            campo = pila.pop()
+            campo["elementos"].append(elemento)
+            if not _campo_seguro("".join(campo["instrucion"])):
+                quitar.extend(campo["elementos"])
+    for campo in pila:  # campos sen pechar
+        quitar.extend(campo["elementos"])
+    for elemento in quitar:
+        pai = elemento.getparent()
+        if pai is not None:
+            pai.remove(elemento)
+
+    for campo in list(elemento_raiz.iter(_W + "fldSimple")):
+        if _palabra_campo(campo.get(_W + "instr") or "") not in _CAMPOS_SIMPLES_SEGUROS_DOCX:
+            _desenvolver(campo, campo)
+
+
+def _quitar_copias_vml_docx(elemento_raiz) -> None:
+    """Un cadro de texto de Word 2010+ vai en `mc:AlternateContent`: o
+    DrawingML no `mc:Choice` e unha COPIA en VML no `mc:Fallback` (para
+    programas antigos), co mesmo texto. Lelas as dúas duplicaría o texto
+    na revisión; deixar a copia sen tocar sería unha fuga. Quítase o
+    `mc:Fallback` que leve texto (Word, LibreOffice e python-docx usan o
+    `mc:Choice`)."""
+    for alternativa in list(elemento_raiz.iter(_MC_FALLBACK)):
+        if next(alternativa.iter(_W + "p", _W + "t"), None) is not None:
+            alternativa.getparent().remove(alternativa)
+
+
+def _normalizar_parte_docx(elemento_raiz) -> None:
+    _aceptar_control_de_cambios_docx(elemento_raiz)
+    _limpar_autores_de_cambios_docx(elemento_raiz)
+    _desenvolver_envoltorios_docx(elemento_raiz)
+    _desligar_campos_docx(elemento_raiz)
+    _quitar_copias_vml_docx(elemento_raiz)
+
+
+_TIPOS_NON_ANONIMIZADOS_DOCX = {
+    "application/vnd.openxmlformats-officedocument.drawingml.chart+xml": "grafico",
+    "application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml": "smartart",
+}
+
+
+def _contido_non_anonimizado_docx(documento) -> dict:
+    """Gráficos e SmartArt: o seu texto (títulos, series, caixas do
+    organigrama) non se le nin se anonimiza e queda no ficheiro de saída.
+    Non se borran (perderíase contido sen que se note): avísase na revisión
+    (`pipeline._avisos_non_anonimizado`). Os obxectos OLE non contan: ao
+    gardar quítase o ficheiro incrustado e queda só a súa imaxe."""
+    contas = {}
+    for parte in documento.part.package.iter_parts():
+        clase = _TIPOS_NON_ANONIMIZADOS_DOCX.get(parte.content_type)
+        if clase:
+            contas[clase] = contas.get(clase, 0) + 1
+    return contas
+
+
+class _ContedorParte:
+    """Pai mínimo para un `Paragraph` de python-docx que non colga de
+    ningún contedor da súa API (nota, cadro de texto): só fai falta `.part`."""
+
+    def __init__(self, parte):
+        self.part = parte
+
+
+def _nota_separadora(paragrafo_xml) -> bool:
+    """Os separadores das notas (`w:type="separator"`...) non son texto."""
+    for antepasado in paragrafo_xml.iterancestors(_W + "footnote", _W + "endnote"):
+        return antepasado.get(_W + "type") is not None
+    return False
+
+
+def _paragrafos_extra_docx(documento, xa_lidos: list) -> list:
+    """Parágrafos que NON devolven os contedores de python-docx: notas ao pé
+    e finais, cadros de texto (VML `w:pict` e DrawingML `wps:txbx`, no corpo,
+    en táboas ou en cabeceiras) e calquera outro `w:p` aniñado. En orde de
+    documento, parte a parte."""
+    vistos = {p._p for p in xa_lidos}
+    extra = []
+    for parte in _partes_docx_con_texto(documento):
+        contedor = _ContedorParte(parte)
+        for paragrafo_xml in parte.element.iter(_W + "p"):
+            if paragrafo_xml in vistos or _nota_separadora(paragrafo_xml):
+                continue
+            vistos.add(paragrafo_xml)
+            extra.append(Paragraph(paragrafo_xml, contedor))
+    return extra
 
 
 def _paragrafos_odt(documento) -> list:
@@ -212,13 +424,40 @@ def _texto_fillo_odt(fillo) -> str:
     Doval" líase "deAntía Varela Doval" e "Antía" quedaba á vista."""
     if isinstance(fillo, TextoOdt):
         return fillo.data
+    if not isinstance(fillo, ElementoOdt):
+        return ""
     if fillo.qname == _QNAME_SALTO_ODT:
         return "\n"
     if fillo.qname == _QNAME_TABULADOR_ODT:
         return "\t"
     if fillo.qname == _QNAME_ESPAZOS_ODT:
         return " " * int(fillo.getAttribute("c") or 1)
+    if _e_estrutura_odt(fillo):
+        return ""
+    if _ten_estruturas_odt(fillo):
+        return "".join(_texto_fillo_odt(neto) for neto in fillo.childNodes)
     return teletype.extractText(fillo)
+
+
+def _e_estrutura_odt(no) -> bool:
+    """Elementos dentro dun parágrafo que levan os SEUS PROPIOS parágrafos
+    (ou ningún texto do parágrafo): notas ao pé e finais (`text:note`),
+    anotacións, marcos e debuxos (`draw:*`: cadros de texto, imaxes,
+    formas) e parágrafos aniñados. O seu texto non é do parágrafo que os
+    contén: os seus parágrafos lense á parte (`_paragrafos_odt`). Antes
+    (1.1.3) `teletype.extractText` metía o texto da nota ou do cadro DENTRO
+    do parágrafo (lido dúas veces) e, ao reescribilo, a nota ou o cadro
+    quedaba convertido en texto solto."""
+    return isinstance(no, ElementoOdt) and (
+        no.qname in _QNAMES_ESTRUTURA_ODT or no.qname[0] == DRAWNS
+    )
+
+
+def _ten_estruturas_odt(no) -> bool:
+    return any(
+        _e_estrutura_odt(fillo) or (isinstance(fillo, ElementoOdt) and _ten_estruturas_odt(fillo))
+        for fillo in no.childNodes
+    )
 
 
 def _texto_paragrafo_odt(paragrafo) -> str:
@@ -245,15 +484,17 @@ def cargar_documento_estruturado(ruta: str):
         # Normalizar o control de cambios ANTES de ler o texto -- se non,
         # o texto insertado quedaría fóra da detección (A8) e as marcas
         # de autor/delección quedarían no XML de saída sen tocar.
+        # O mesmo para envoltorios, campos e copias VML dos cadros de texto
+        # (ver `_normalizar_parte_docx`), en todas as partes con texto.
         for parte in _partes_docx_con_texto(documento):
-            _aceptar_control_de_cambios_docx(parte.element)
-            _limpar_autores_de_cambios_docx(parte.element)
+            _normalizar_parte_docx(parte.element)
         paragrafos = _paragrafos_docx(documento)
         textos_orixinais = [p.text for p in paragrafos]
         texto = "\n".join(textos_orixinais)
         return texto, {
             "tipo": "docx", "documento": documento,
             "paragrafos": paragrafos, "textos_orixinais": textos_orixinais,
+            "non_anonimizado": _contido_non_anonimizado_docx(documento),
         }
 
     if sufixo == ".odt":
@@ -261,9 +502,13 @@ def cargar_documento_estruturado(ruta: str):
         paragrafos = _paragrafos_odt(documento)
         textos_orixinais = [_texto_paragrafo_odt(p) for p in paragrafos]
         texto = "\n".join(textos_orixinais)
+        # Obxectos incrustados (`Object N/`: gráficos, fórmulas, outros
+        # documentos): non se len; avísase coma cos gráficos do .docx.
+        obxectos = len(documento.childobjects)
         return texto, {
             "tipo": "odt", "documento": documento,
             "paragrafos": paragrafos, "textos_orixinais": textos_orixinais,
+            "non_anonimizado": {"obxecto": obxectos} if obxectos else {},
         }
 
     if sufixo == ".pdf":

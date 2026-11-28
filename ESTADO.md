@@ -382,6 +382,49 @@ Detalle: a CLI do Reductor lanzada á man (fóra do lanzador) non atopa Tesserac
 - A Store segue a servir os envíos anteriores (4 e 2) ata pasar a certificación (horas a 3 días hábiles).
 - Pendente: cando se publiquen, pasar a data a Joinup (sesión «Proyectos validados en portal») e merge a `main`; palabras clave do es-ES do Reductor baleiras (revisar na seguinte versión).
 
+## 1.1.3: fuga nas notas ao pé dos `.docx` (rama `claude/fuga-notas-docx-a41547`, dende `main` 0ae0cec, 27/11/2026)
+Achado (cun `.docx` sintético): unha nota ao pé cun nome e DNI quedou INTACTA en `word/footnotes.xml`; nin a revisión
+(`risco_residual`) nin a copia `.md` a viron, e a chamada `w:footnoteReference` desapareceu do corpo. Afecta á 1.1.2
+publicada (`msix-v1.1.2`). Causa da chamada perdida: ao reescribir cada run, `CT_R.text = …` (python-docx) borra todo
+o que non é texto (chamadas a notas, cadros de texto, debuxos, campos).
+Plan (Modelo: Opus · Esfuerzo: alto; unha sesión):
+1. Tests que fallan agora (datos inventados): notas ao pé e finais, cadros de texto VML e DrawingML, `.docx` e `.odt`.
+2. Ler e anonimizar esas partes; conservar a chamada; incluílas na copia `.md`; revisión e reescritura aliñadas.
+3. O que non se poida tratar con seguridade bórrase ou avísase; nunca queda intacto sen aviso.
+4. Inventario doutras partes con texto do `.docx`/`.odt`: corrixir as fugas claras e listar o resto aquí.
+5. Efecto no Reductor (`conversor.py`, `copia_md.py`).
+Feito cando: tests novos e suite completa OK, este apartado actualizado e commit local. Sen push, sen etiquetas, sen subir `VERSION`.
+Feito (27/11/2026, `lectura.py`, `pipeline.py`, `copia_md.py`; tests en `tests/test_fugas_notas_cadros.py`, 15, fallaban antes):
+- `.docx`: notas ao pé e finais lense, anonimízanse e van á copia `.md` (apartado «notas ao pé, notas finais e cadros
+  de texto»); consérvanse a chamada e a marca. Cadros de texto VML e DrawingML: lense e anonimízanse; quítase a
+  copia VML (`mc:Fallback`) que leva texto. Reescribir un run xa non borra o que non é texto (antes perdíanse chamadas
+  a notas, cadros, IMAXES no mesmo parágrafo ca un nome, campos e saltos de páxina).
+- `.docx`, outras fugas corrixidas: controis de contido (`w:sdt`, en liña e de bloque) e `smartTag`/`customXml`
+  desenvólvense (antes o seu texto non se lía e quedaba intacto); campos con instrución non segura (`HYPERLINK
+  "mailto:…"`, `AUTHOR`, `MERGEFIELD`, formularios…) quedan só co resultado, que se anonimiza (`PAGE`, `REF`, `TOC`,
+  ligazóns internas… seguen sendo campo); quítanse `people.xml`, glosario, datos XML personalizados e miniatura;
+  baléiranse `docProps/custom.xml`, o título en `app.xml` (`TitlesOfParts`) e o texto alternativo (`descr`, `title`);
+  quítanse de `settings.xml` as variables do documento, o modelo adxunto (ruta co usuario) e a combinación de correspondencia.
+- `.odt`: a nota e o cadro de texto xa non se len dúas veces nin se converten en texto solto ao reescribir (antes
+  tamén se borraban as imaxes dun parágrafo con cambios); baléiranse os autores de cambios rexistrados
+  (`dc:creator` fóra das anotacións), os destinos `mailto:`, `svg:title`/`svg:desc` e quítase a miniatura.
+- Reductor: mesmo motor; as notas e cadros entran no `.md` nos dous modos (anonimizando, anonimizadas).
+- Suite completa (27/11/2026, `.venv` do repo público; o da carpeta privada non ten `bs4`): 1336 tests OK (1 omitido), 6 min.
+- Comprobado en LibreOffice (conversión a HTML): as saídas abren, coas notas, a súa chamada e os cadros. Sen probar en Word.
+Decisión do usuario (27/11/2026), feito na mesma rama:
+- Obxectos OLE e controis ActiveX do `.docx`: quítase o ficheiro incrustado (`word/embeddings`) e queda a súa imaxe,
+  que pasa polo detector de QR e códigos de barras (PNG/JPEG; unha vista previa EMF/WMF non se analiza).
+- Gráficos e SmartArt do `.docx` e obxectos incrustados do `.odt` (`Object N/`): non se borran; avísase na revisión
+  e no resumo coma posible fuga (`risco_residual`, tipo `contido_non_anonimizado`, confianza alta). No Reductor non
+  conta (o seu `.md` non leva ese contido). Pendente para outra versión: ler e anonimizar o seu texto.
+Pendente (inventario, NON corrixido; sen aviso hoxe):
+- `.docx`: nomes de marcadores (`w:bookmarkStart w:name`), nomes de imaxes/formas (`wp:docPr name`), ecuacións
+  (`m:t`), texto fonético (`w:ruby`), símbolos (`w:sym`).
+- `.odt`: valores de variables e campos de usuario
+  (`office:string-value`), nomes de marcadores, seccións, táboas e marcos, `settings.xml`.
+- Os dous: OCR das imaxes (só se redactan QR e códigos de barras). Os controis de contido pérdense ao desenvolvelos.
+- `VERSION` segue en 1.1.2: subir a 1.1.3, notas da versión e paquete, cando o decida o usuario.
+
 ## Anonimizador: `.csv` e `.xlsx` conservan o formato (rama `claude/musing-gauss-b6bd22`, 27/11/2026)
 - Erro: un `.csv` saía coma `.anonimizado.txt` (entraba polo `read_text` de texto plano; cun `.csv` en cp1252, erro) e un `.xlsx` daba `UnicodeDecodeError`. Non estaban en `FORMATOS_CON_ESTRUTURA` nin tiñan lector propio. Ademais, nun `.csv` con columnas «Primer apellido | Nombre» os nomes quedaban á vista.
 - Feito: módulo novo `follas_anonimizadas.py` (sen NER). Cada cela é un tramo do texto (fila = liña, celas separadas por tabulador); as substitucións pártense por cela; as columnas con cabeceira de dato persoal van ao NER coma nas táboas dos PDF (`celas_datos_persoais`).
@@ -410,21 +453,20 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 - Sen subir `VERSION`, sen push nin etiquetas.
 
 ## Próximo envío a Partner Center coas follas (preparado o 28/11/2026, rama `claude/envio-partner-center-91ddbe`)
-- H6 b, feito: novidades escritas nas dúas fichas (es e gl). Versións **propostas, pendentes de confirmación**: Anonimizador **1.2.0**, Reductor **1.3.0**. `VERSION` e `conversor.VERSION` sen subir (1.1.2 e 1.2.0). Sen push, merge a `main` nin etiquetas.
+- H6 b, feito: novidades escritas nas dúas fichas (es e gl). Versións **confirmadas polo usuario** (28/11): Anonimizador **1.2.0**, Reductor **1.3.0**, xa en `VERSION`, `conversor.VERSION` e os dous `.nsi`.
+- Fusionada `claude/fuga-notas-docx-a41547` (`a3db7ac`); as novidades dino. No Reductor 1.2.0 comprobouse que notas ao pé, cadros de texto e controis de contido non entraban no `.md` (sen fuga).
+- A separación do repositorio (Fase B) prepárase noutra sesión; este envío sae do repositorio actual. Sen push, merge a `main` nin etiquetas.
 
 ### Antes de montar (decide o usuario)
 1. [ ] Confirmar en Partner Center que os envíos do 16/11 están publicados.
-2. [ ] Confirmar as versións. Se cambian, cambiar tamén a cabeceira das novidades nas dúas fichas e os nomes de etiquetas e paquetes de abaixo.
-3. [ ] **Fuga das notas ao pé dos `.docx`**: afecta á 1.1.2 e a corrección (`claude/fuga-notas-docx-a41547`, `a3db7ac`) **non está nesta rama**. Recomendado: fusionala antes de montar. Simulado o 28/11: só hai conflito en `ESTADO.md`. Despois, batería completa e engadir ás novidades do Anonimizador:
-   - es: «Corrección: en documentos .docx, el texto de las notas al pie y finales, los cuadros de texto y los controles de contenido podía quedar sin anonimizar. Ahora se lee y se anonimiza, y el programa avisa de los gráficos, SmartArt y objetos incrustados que no revisa. Si anonimizaste archivos .docx con una versión anterior, revísalos o anonimízalos de nuevo.»
-   - gl: «Corrección: en documentos .docx, o texto das notas ao pé e finais, os cadros de texto e os controis de contido podía quedar sen anonimizar. Agora lese e anonimízase, e o programa avisa dos gráficos, SmartArt e obxectos incrustados que non revisa. Se anonimizaches ficheiros .docx cunha versión anterior, revísaos ou anonimízaos de novo.»
-   - No Reductor, as notas e cadros pasan a entrar no `.md`: decidir se se di nas súas novidades.
+2. [x] Versións: 1.2.0 e 1.3.0.
+3. [x] Fuga das notas ao pé dos `.docx`: corrección fusionada.
 4. [ ] ⚖️ **H5**: o agochado dunha folla vai á vista no `.md`. ¿Abonda con informar, debe preguntar o programa ou marcar no `.md` o que estaba agochado? A ficha e as condicións do Anonimizador non o din (frase proposta, sen aplicar, na 4.3 da valoración).
 5. [ ] ⚖️ **Diferenza B**, cambio **[28/11]** (apartado 3 das condicións do Reductor): o texto aprobouno o usuario o 15/11, pero este cambio **sen revisión de avogado**. Decidir se se envía así.
 6. [ ] **H7** (opcional; se se corrixe, antes de etiquetar): avisos `follas.aviso.agochado` e `follas.aviso.filtros` confusos no Reductor, con test.
 
 ### Pasos do envío
-1. [ ] (Claude, local) Subir `VERSION` e `conversor.VERSION` (co permiso do usuario), fusionar o decidido, batería completa en verde e commit. O paquete levará tamén o posterior ás etiquetas do 16/11 que xa está en `main` (aviso de dous rexistros, `de262bb`).
+1. [x] (Claude, local) Versións subidas, corrección fusionada, batería completa e commit. O paquete levará tamén o posterior ás etiquetas do 16/11 que xa está en `main` (aviso de dous rexistros, `de262bb`).
 2. [ ] (Co **si** do usuario no chat) Subir a rama e as etiquetas sobre o commit final, **sen tocar `main`**:
    - `git push origin <rama-final>`
    - `git tag msix-v1.2.0 <commit-final>` e `git tag msix-conversor-v1.3.0 <commit-final>`
@@ -436,6 +478,7 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 4. [ ] (Recomendado: as follas non se probaron en Windows) Instalar as copias de proba e, con datos inventados:
    - Anonimizador: `.xlsx`, `.ods` e `.csv`, soltos, nun cartafol e nun `.zip`; abrir as saídas; ver os avisos e a copia `.md`.
    - Reductor: os mesmos anonimizando; folla agochada no `.md` xa anonimizada; folla de máis de 500 filas sen `.csv` á parte.
+   - Os dous: un `.docx` con nota ao pé e cadro de texto; abrir a saída en **Word** (a corrección só se comprobou en LibreOffice).
    - Se algo falla: corrixir, novo commit e volver etiquetar (mover unha etiqueta xa subida, só con permiso).
 5. [ ] Partner Center, en cada aplicación (Anonimizador `9PK1J429MNN5`, Reductor `9NMM4DRL6FCC`): crear a actualización, subir o `.msix` novo, quitar o vello do borrador e pegar en **es-ES** e **gl-ES** (liñas a 28/11; sen o título en negra):
 
@@ -447,6 +490,6 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
    | Palabras clave (comprobar) | 112 / 199 | 109 / 183 (o 16/11 as de es-ES estaban baleiras) |
 
    Sen cambios: nome, descrición curta, prezo, propiedades e URL, clasificación por idade, termos de licenza, capturas e pés, xustificación de `runFullTrust` e notas de certificación. A captura «Acerca de» do Reductor amosa a versión 1.2.0 (rexenerala é opcional). O apartado «Antes de enviar» da ficha do Reductor está desfasado (fala da 1.1.0): non seguilo. Gardar **sen enviar**.
-6. [ ] **H6 a**, o mesmo día e xusto antes de premer «Enviar» (co **si** do usuario): levar a `main` o commit etiquetado (`git push origin <commit-final>:main`). Abrir en GitHub as condicións do Reductor e comprobar a data 28/11/2026 e o parágrafo das follas.
-7. [ ] (Usuario) Enviar os dous a certificación. Se un só se envía máis tarde, ter presente que `main` publica os textos dos dous á vez. Se a certificación rexeita un, corrixir e reenviar axiña.
+6. [ ] **H6 a**, só afecta ao Reductor (é o único texto enlazado pola Store que cambia: as súas condicións): o mesmo día e xusto antes de premer «Enviar» (co **si** do usuario), levar a `main` o commit etiquetado (`git push origin <commit-final>:main`). Abrir en GitHub as condicións do Reductor e comprobar a data 28/11/2026 e o parágrafo das follas. Se o Anonimizador se envía antes, non subir aínda a `main`.
+7. [ ] (Usuario) Enviar a certificación (os dous ou de un en un). Se se rexeita, corrixir e reenviar axiña.
 8. [ ] Despois: anotar aquí o envío e, ao publicarse, a data para Joinup.
