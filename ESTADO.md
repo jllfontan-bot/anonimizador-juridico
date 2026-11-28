@@ -460,7 +460,7 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 - Batería completa tras H7 (28/11, con `PYTHONPATH=src`): 1385 tests OK (1 omitido), ~6 min.
 
 ### Antes de montar (decide o usuario)
-1. [ ] Confirmar en Partner Center que os envíos do 16/11 están publicados.
+1. [ ] Confirmar en Partner Center que os envíos do 16/11 están publicados. (28/11: o portátil ten o Reductor 1.2.0.0 instalado dende a Store; o do Anonimizador sen comprobar.)
 2. [x] Versións: 1.2.0 e 1.3.0.
 3. [x] Fuga das notas ao pé dos `.docx`: corrección fusionada.
 4. [ ] ⚖️ **H5**: o agochado dunha folla vai á vista no `.md`. ¿Abonda con informar, debe preguntar o programa ou marcar no `.md` o que estaba agochado? A ficha e as condicións do Anonimizador non o din (frase proposta, sen aplicar, na 4.3 da valoración).
@@ -470,16 +470,17 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 ### Pasos do envío
 1. [x] (Claude, local) Versións subidas, corrección fusionada, batería completa e commit. O paquete levará tamén o posterior ás etiquetas do 16/11 que xa está en `main` (aviso de dous rexistros, `de262bb`).
 2. [x] (Co **si** do usuario, 28/11) Probar antes de etiquetar: subir **só a rama** (sen etiquetas nin `main`) e lanzar á man o workflow «Paquete MSIX (Microsoft Store)» dende `claude/envio-partner-center-91ddbe`, unha vez con `app=anonimizador` e outra con `app=conversor`.
-3. [ ] GitHub › Actions: agardar as dúas execucións en verde e baixar os artefactos (14 días; as copias de proba, **só 3 días**):
+3. [x] Montados o 28/11 dende `15fe78f` (execucións `46161473326` e `46161475682`, en verde). Artefactos da Store 14 días; copias de proba **ata o 01/12**:
    - `paquete-msix-store-anonimizador` → `Anonimizador-juridico-1.2.0.0-x64.msix`
    - `paquete-msix-store-conversor` → `Conversor-archivos-IA-1.3.0.0-x64.msix`
    - `paquete-msix-proba-asinado-anonimizador` e `-conversor` (só para probar).
-4. [ ] Instalar as copias de proba e, con datos inventados (quedan no rexistro cifrado dese equipo):
-   - Anonimizador: `.xlsx`, `.ods` e `.csv`, soltos, nun cartafol e nun `.zip`; abrir as saídas; ver os avisos e a copia `.md`.
-   - Reductor: os mesmos anonimizando; folla agochada no `.md` xa anonimizada e avisos co texto propio; folla de máis de 500 filas sen `.csv` á parte.
-   - Os dous: un `.docx` con nota ao pé e cadro de texto; abrir a saída do Anonimizador en **Word** (a corrección só se comprobou en LibreOffice) e revisar o `.md` do Reductor.
+4. [ ] Probas en Windows:
+   - [x] **Feitas o 28/11 por SSH, sen instalar** (contido dos dous `.msix` da Store desempaquetado, co seu propio Python e rexistro de proba á parte): hashes comprobados (`e30ae8bd…` Anonimizador 1.2.0.0, `3cba8fd3…` Reductor 1.3.0.0). 132 de 133 tests de follas, `.docx`, rutas e conversor OK en cada paquete; proba de punta a punta pola liña de comandos sen fallos (`.csv`, `.xlsx`, `.ods`, `.docx` con nota e cadro, `.zip`, avisos propios do Reductor, ningún dato inventado nas saídas); LibreOffice abre as saídas do Anonimizador.
+   - Fallou só o test do PDF: o Control intelixente de aplicacións de Windows (activado) **bloqueou `tesseract.exe`** executado dende o cartafol solto. Probablemente por non ir instalado nin asinado, **sen comprobar**: probar un PDF escaneado coa aplicación instalada.
+   - [ ] Pendente, coa aplicación instalada: xanela dos dous programas (follas, avisos, «Revisar»), PDF escaneado (OCR) e abrir en **Word** un `.docx` anonimizado (o portátil non ten Word). Instalar a copia de proba require confiar no seu certificado (decídeo o usuario) e pode substituír a versión da Store.
+   - [ ] Limpeza no portátil (co permiso do usuario): `C:\Users\Public\Documents\proba-envio-28-11` (1,8 GB) e catro cartafoles `tmp*` con `escrito.pdf` en `%TEMP%` (28/11).
    - Se algo falla: corrixir, novo commit, subir a rama e volver lanzar o workflow.
-4 bis. [ ] Só se as probas van ben (co **si** do usuario): etiquetar **o commit co que se montaron os paquetes probados** (`git tag msix-v1.2.0 <commit>`, `git tag msix-conversor-v1.3.0 <commit>`, `git push origin msix-v1.2.0 msix-conversor-v1.3.0`). As etiquetas volven lanzar o workflow: a Store súbense os paquetes **probados**, non os desa segunda montaxe.
+4 bis. [ ] Só se as probas van ben (co **si** do usuario): etiquetar **o commit co que se montaron os paquetes probados** (`15fe78f`) (`git tag msix-v1.2.0 <commit>`, `git tag msix-conversor-v1.3.0 <commit>`, `git push origin msix-v1.2.0 msix-conversor-v1.3.0`). As etiquetas volven lanzar o workflow: a Store súbense os paquetes **probados**, non os desa segunda montaxe.
 5. [ ] Partner Center, en cada aplicación (Anonimizador `9PK1J429MNN5`, Reductor `9NMM4DRL6FCC`): crear a actualización, subir o `.msix` novo, quitar o vello do borrador e pegar en **es-ES** e **gl-ES** (liñas a 28/11; sen o título en negra):
 
    | Campo | `ficha-store.md` es / gl | `ficha-store-conversor.md` es / gl |
