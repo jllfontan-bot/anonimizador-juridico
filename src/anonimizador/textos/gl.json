@@ -192,6 +192,8 @@
  "msx.sen_contrasinal_listar": "aínda non hai contrasinal de reversión definido para este rexistro -- hai que definilo antes de poder listar as correspondencias",
  "msx.sen_contrasinal_reverter": "aínda non hai contrasinal de reversión definido para este rexistro -- hai que definilo antes de poder reverter ningunha identidade",
  "msx.sen_keyring": "este rexistro garda a súa clave no chaveiro do sistema operativo, pero a libraría 'keyring' non está instalada (pip install keyring) -- sen ela non se pode descifrar",
+ "msx.servizo_descoñecido": "este rexistro garda a súa clave nun servizo do chaveiro que este programa non recoñece ({servizo}); por seguridade non se abre",
+ "msx.rexistro_sen_clave": "o rexistro de {ruta} non ten clave",
  "msx.webview2": "falta o compoñente de Windows «Microsoft Edge WebView2 Runtime»",
  "pdf.aviso": "DOCUMENTO DE EXTREMA SENSIBILIDADE. Contén as identidades reais que corresponden aos códigos dos documentos anonimizados. Non o copies, non o envíes nin o deixes á vista; destrúeo cando xa non faga falta. Fóra de contexto perde valor, pero xunto cos documentos anonimizados permite reverter o anonimato.",
  "pdf.baleiro": "O rexistro non ten ningunha correspondencia.",

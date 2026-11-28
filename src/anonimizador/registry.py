@@ -84,6 +84,77 @@ except ImportError:  # a libraria e opcional -- sen ela, reserva a ficheiro
 # `keyring` escolle o backend correcto para cada sistema operativo).
 _SERVIZO_CHAVEIRO = "anonimizador-xuridico"
 
+# Servizos do chaveiro que se aceptan ao abrir un rexistro: LISTA PECHADA.
+# O marcador `clave.chaveiro` dun rexistro creado desde o 28/11/2026 di o seu
+# servizo (liña `Servizo:`); o Reductor de tokens, co seu rexistro propio, usa
+# `reductor-de-tokens`, e o Anonimizador ten que poder abrilo para reverter os
+# seus códigos (decisión D3). Un marcador que nomee outro servizo rexéitase
+# SEN consultar o chaveiro: o marcador é texto plano no disco e non debe
+# poder levar o programa a ler claves doutras aplicacións. Un marcador sen a
+# liña (os anteriores) é de `anonimizador-xuridico`.
+SERVIZOS_CHAVEIRO = ("anonimizador-xuridico", "reductor-de-tokens")
+_SERVIZO_SEN_LIÑA = "anonimizador-xuridico"
+
+
+def ler_marcador_chaveiro(ruta: Path) -> tuple[str | None, str]:
+    """(identificador, servizo) do marcador `clave.chaveiro`. O identificador
+    é `None` se o marcador non o trae (daquela vale a ruta do cartafol).
+    Un servizo fóra de `SERVIZOS_CHAVEIRO` é un `RuntimeError`."""
+    texto = Path(ruta).read_text(encoding="utf-8")
+    identificador = re.search(r"^Identificador: (.+)$", texto, re.MULTILINE)
+    servizo = re.search(r"^Servizo: (.+)$", texto, re.MULTILINE)
+    servizo = servizo.group(1).strip() if servizo else _SERVIZO_SEN_LIÑA
+    if servizo not in SERVIZOS_CHAVEIRO:
+        raise RuntimeError(
+            "este rexistro garda a súa clave nun servizo do chaveiro que este "
+            f"programa non recoñece ({servizo}); por seguridade non se abre"
+        )
+    return (identificador.group(1).strip() if identificador else None), servizo
+
+
+def texto_marcador_chaveiro(identificador: str, servizo: str) -> str:
+    """Contido do marcador `clave.chaveiro` (nunca leva a clave)."""
+    return (
+        "A clave de cifrado deste rexistro gárdase no chaveiro "
+        "do sistema operativo (macOS Keychain / Windows "
+        "Credential Manager), NON neste cartafol.\n"
+        f"Identificador: {identificador}\n"
+        f"Servizo: {servizo}\n"
+    )
+
+
+def ler_clave_existente(directorio: str | Path) -> bytes:
+    """Clave dun rexistro XA creado (`clave.key` ou chaveiro, coa mesma orde
+    ca `RexistroCorrespondencias`), sen crear nin escribir nada no cartafol.
+    Para copiar un rexistro a outro sitio (migración do Reductor de tokens).
+    Sen clave, `RuntimeError`."""
+    directorio = Path(directorio)
+    ficheiro = directorio / "clave.key"
+    if ficheiro.exists():
+        return ficheiro.read_bytes().strip()
+    marcador = directorio / "clave.chaveiro"
+    if not marcador.exists():
+        raise RuntimeError(f"o rexistro de {directorio} non ten clave")
+    identificador, servizo = ler_marcador_chaveiro(marcador)
+    identificador = identificador or str(directorio.resolve())
+    if not _KEYRING_DISPONIBLE:
+        raise RuntimeError(
+            "este rexistro garda a súa clave no chaveiro do sistema "
+            "operativo, pero a libraría 'keyring' non está instalada "
+            "(pip install keyring) -- sen ela non se pode descifrar"
+        )
+    try:
+        valor = keyring.get_password(servizo, identificador)
+    except Exception:
+        valor = None
+    if not valor:
+        raise RuntimeError(
+            "non se atopou a clave no chaveiro do sistema operativo "
+            f"para este rexistro ({identificador}); sen ela non "
+            "se pode descifrar o rexistro de correspondencias"
+        )
+    return valor.encode("ascii")
+
 
 def normalizar_dni(dni: str) -> str:
     return dni.upper().replace(" ", "").replace("-", "")
@@ -235,14 +306,25 @@ def _con_bloqueo(metodo):
 
 
 class RexistroCorrespondencias:
-    def __init__(self, directorio: str | Path, usar_chaveiro: bool = False):
+    def __init__(self, directorio: str | Path, usar_chaveiro: bool = False,
+                 servizo_chaveiro: str = _SERVIZO_CHAVEIRO, numero_minimo: int = 1):
         """`usar_chaveiro` so determina onde se garda unha clave NOVA (ver
         `_cargar_ou_crear_clave`): por defecto en `False` para que instancias
         de proba (tests, scripts) nunca toquen o chaveiro real do sistema
         operativo -- iso pode abrir un dialogo de autorizacion que bloquea
         o proceso ata que un humano o confirme. Para uso real (CLI, seccion
         07 do informe: "en produción debe moverse a un chaveiro do sistema
-        operativo"), pasa `usar_chaveiro=True` (flag `--chaveiro-sistema`)."""
+        operativo"), pasa `usar_chaveiro=True` (flag `--chaveiro-sistema`).
+
+        `servizo_chaveiro`: servizo do chaveiro para a clave dun rexistro
+        NOVO (un xa creado usa o que diga o seu marcador; ver
+        `SERVIZOS_CHAVEIRO`). `numero_minimo`: as persoas novas levan como
+        mínimo este número (o Reductor de tokens numera desde 500001, para
+        que os seus códigos non choquen cos do rexistro do que se copiou)."""
+        if servizo_chaveiro not in SERVIZOS_CHAVEIRO:
+            raise ValueError(f"servizo do chaveiro descoñecido: {servizo_chaveiro}")
+        self._servizo_chaveiro = servizo_chaveiro
+        self._numero_minimo = max(1, int(numero_minimo))
         self.directorio = Path(directorio)
         self.directorio.mkdir(parents=True, exist_ok=True)
         self._ficheiro_clave = self.directorio / "clave.key"
@@ -300,11 +382,11 @@ class RexistroCorrespondencias:
             # O identificador co que se gardou a clave vai no propio marcador:
             # se o cartafol se moveu (en Mac/Linux o rexistro pasou a vivir
             # fóra do cartafol do programa, 04/10/2026), a ruta actual xa non
-            # é a que se usou ao crealo.
-            gardado = re.search(r"^Identificador: (.+)$",
-                                self._ficheiro_marcador_chaveiro.read_text(encoding="utf-8"), re.MULTILINE)
+            # é a que se usou ao crealo. O servizo tamén (liña `Servizo:`,
+            # só da lista pechada `SERVIZOS_CHAVEIRO`).
+            gardado, self._servizo_chaveiro = ler_marcador_chaveiro(self._ficheiro_marcador_chaveiro)
             if gardado:
-                self._id_chaveiro = gardado.group(1).strip()
+                self._id_chaveiro = gardado
             clave_existente = self._ler_clave_chaveiro()
             if clave_existente is None:
                 raise RuntimeError(
@@ -319,12 +401,7 @@ class RexistroCorrespondencias:
             clave = Fernet.generate_key()
             if self._gardar_clave_chaveiro(clave):
                 self._ficheiro_marcador_chaveiro.write_text(
-                    "A clave de cifrado deste rexistro gárdase no chaveiro "
-                    "do sistema operativo (macOS Keychain / Windows "
-                    "Credential Manager), NON neste cartafol.\n"
-                    f"Identificador: {self._id_chaveiro}\n",
-                    encoding="utf-8",
-                )
+                    texto_marcador_chaveiro(self._id_chaveiro, self._servizo_chaveiro), encoding="utf-8")
                 self.orixe_clave = "chaveiro_sistema"
                 return Fernet(clave)
             # o chaveiro non estaba dispoñible (ex. sen sesión de
@@ -339,7 +416,7 @@ class RexistroCorrespondencias:
 
     def _ler_clave_chaveiro(self) -> bytes | None:
         try:
-            valor = keyring.get_password(_SERVIZO_CHAVEIRO, self._id_chaveiro)
+            valor = keyring.get_password(self._servizo_chaveiro, self._id_chaveiro)
         except Exception:
             # calquera fallo do backend (sen chaveiro dispoñible, sen
             # sesión de escritorio, erro de permisos...) trátase igual:
@@ -349,7 +426,7 @@ class RexistroCorrespondencias:
 
     def _gardar_clave_chaveiro(self, clave: bytes) -> bool:
         try:
-            keyring.set_password(_SERVIZO_CHAVEIRO, self._id_chaveiro, clave.decode("ascii"))
+            keyring.set_password(self._servizo_chaveiro, self._id_chaveiro, clave.decode("ascii"))
             return True
         except Exception:
             return False
@@ -460,7 +537,7 @@ class RexistroCorrespondencias:
     # -- xeracion de codigos ---------------------------------------------------
 
     def _novo_codigo(self, prefixo: str = "PERSOA") -> tuple[str, int]:
-        numero = self._estado["seguinte_numero"]
+        numero = max(self._estado["seguinte_numero"], self._numero_minimo)
         self._estado["seguinte_numero"] = numero + 1
         return f"{prefixo}_{numero:06d}", numero
 
