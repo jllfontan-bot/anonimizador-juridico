@@ -95,6 +95,17 @@ _SERVIZO_CHAVEIRO = "anonimizador-xuridico"
 SERVIZOS_CHAVEIRO = ("anonimizador-xuridico", "reductor-de-tokens")
 _SERVIZO_SEN_LIÑA = "anonimizador-xuridico"
 
+# Número de formato do contido de `rexistro.enc` (campo `formato`, dentro do
+# cifrado). O Anonimizador e o Reductor de tokens comparten o rexistro e a
+# Store actualiza cada un pola súa conta, así que poden convivir versións
+# distintas no mesmo equipo (contrato do rexistro, decisións D6 e D7). Un
+# programa NON abre un rexistro cun formato máis novo ca o seu (nin para ler
+# nin para escribir) e pide actualizar: así unha versión vella nunca
+# interpreta mal nin estraga o que gardou unha nova. Un rexistro sen o campo
+# (anterior ao 29/11/2026) é do formato 1, co mesmo contido. Súbese só cando
+# cambie o significado do contido, e no mesmo día nos dous repos.
+FORMATO_REXISTRO = 1
+
 
 def ler_marcador_chaveiro(ruta: Path) -> tuple[str | None, str]:
     """(identificador, servizo) do marcador `clave.chaveiro`. O identificador
@@ -443,8 +454,19 @@ class RexistroCorrespondencias:
             cifrado = self._ler_cifrado_datos()
         self._sinatura_estado = cifrado if cifrado is not None else b""
         if cifrado is None:
-            return {"seguinte_numero": 1, "persoas": {}, "dni_indice": {}}
-        return json.loads(self._fernet.decrypt(cifrado).decode("utf-8"))
+            return {"formato": FORMATO_REXISTRO, "seguinte_numero": 1, "persoas": {}, "dni_indice": {}}
+        estado = json.loads(self._fernet.decrypt(cifrado).decode("utf-8"))
+        formato = estado.get("formato", 1)
+        if isinstance(formato, bool) or not isinstance(formato, int) or formato > FORMATO_REXISTRO:
+            # Sen sinatura, a seguinte operación volve ler o disco e volve
+            # rexeitalo: nunca se usa o estado que houbese antes en memoria.
+            self._sinatura_estado = None
+            raise RuntimeError(
+                "este rexistro gardouno unha versión máis nova do programa "
+                f"(formato {formato}); para non estragalo, esta versión non o abre: "
+                "actualiza o programa"
+            )
+        return estado
 
     def _refrescar_estado(self) -> None:
         """Recarga o estado desde disco só se o ficheiro cambiou desde a
@@ -459,7 +481,10 @@ class RexistroCorrespondencias:
             self._estado = self._cargar_estado(cifrado)
 
     def _gardar_estado(self) -> None:
-        # chamar SEMPRE co bloqueo collido (ver `_con_bloqueo`)
+        # chamar SEMPRE co bloqueo collido (ver `_con_bloqueo`). O estado
+        # cargouse con `_cargar_estado`, que rexeita os formatos máis novos:
+        # aquí o formato é como moito o deste programa.
+        self._estado["formato"] = FORMATO_REXISTRO
         contido = json.dumps(self._estado, ensure_ascii=False).encode("utf-8")
         cifrado = self._fernet.encrypt(contido)
         tmp = self._ficheiro_datos.with_suffix(".tmp")
