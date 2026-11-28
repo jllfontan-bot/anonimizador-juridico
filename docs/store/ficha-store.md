@@ -46,9 +46,9 @@ identidades quedan en un registro cifrado local, con reversión controlada.
 Anonimizador jurídico sustituye los nombres, DNI y demás datos personales de documentos jurídicos por códigos (PERSONA_000001, [DIRECCIÓN], [TELÉFONO]…) antes de compartirlos, publicarlos o usarlos fuera del expediente. Pensado para despachos de abogados, procuradores, gestorías y administraciones públicas. Todo el proceso se hace en tu ordenador: ni los documentos ni ningún dato salen nunca a internet.
 
 QUÉ HACE
-• Lee documentos .txt, .docx, .odt y .pdf (también escaneados, con OCR), imágenes (.jpg, .png, .tif y otras) y archivos .zip, uno a uno o una carpeta entera.
-• Guarda el resultado con el mismo formato que el original: los .docx y .odt conservan tablas, listas y estilos; en los PDF los datos se eliminan de verdad del archivo, no se tapan con un recuadro.
-• Detecta personas y más de quince tipos de identificador: DNI/NIE, pasaporte, teléfono, correo, dirección, matrícula, IBAN, tarjeta, número de la Seguridad Social, referencia catastral, número de colegiado, CSV, números de referencia y de expediente, N.R.P.
+• Lee documentos .txt, .docx, .odt y .pdf (también escaneados, con OCR), hojas de cálculo (.xlsx, .ods, .csv), imágenes (.jpg, .png, .tif y otras) y archivos .zip, uno a uno o una carpeta entera.
+• Guarda el resultado con el mismo formato que el original: los .docx y .odt conservan tablas, listas y estilos; en los PDF los datos se eliminan de verdad del archivo, no se tapan con un recuadro; las hojas de cálculo conservan sus hojas, celdas y formatos, pero no los gráficos, imágenes, enlaces ni metadatos, y el programa avisa de lo que quita.
+• Detecta personas y más de quince tipos de identificador: DNI/NIE, pasaporte, teléfono, correo, dirección, matrícula, IBAN, tarjeta, número de la Seguridad Social, referencia catastral, número de colegiado, CSV, números de referencia y de expediente, N.R.P., y el usuario del equipo en las rutas de archivo (C:\Users\…).
 • Da a cada persona un código estable, el mismo en todos los documentos de un caso. Dos nombres iguales sin un DNI que lo confirme nunca se fusionan: se tratan como personas distintas y el programa avisa del posible homónimo.
 • Revisa también el nombre del archivo, para que no deje a la vista la identidad que el contenido ya tapa.
 • Si lo pides, guarda además una copia en Markdown (.md) del texto ya anonimizado, con sus títulos, listas, tablas y páginas, lista para leerla con otras herramientas sin convertirla.
@@ -88,7 +88,7 @@ Primera versión publicada en la Microsoft Store. Los datos de trabajo (registro
 
 **Características del producto** (hasta 20, una por línea):
 - Funciona 100 % en local: los documentos nunca salen del ordenador
-- .txt, .docx, .odt, .pdf (también escaneados), imágenes y .zip
+- .txt, .docx, .odt, .pdf (también escaneados), hojas de cálculo, imágenes y .zip
 - Conserva el formato original del documento
 - Redacción real en PDF: el dato se elimina, no se tapa
 - Más de 15 tipos de identificador: DNI/NIE, IBAN, teléfono, dirección, CSV…
@@ -130,9 +130,9 @@ identidades quedan nun rexistro cifrado local, con reversión controlada.
 Anonimizador jurídico substitúe os nomes, DNI e demais datos persoais de documentos xurídicos por códigos (PERSOA_000001, [ENDEREZO], [TELÉFONO]…) antes de compartilos, publicalos ou usalos fóra do expediente. Pensado para despachos de avogados, procuradores, xestorías e administracións públicas. Todo o proceso faise no teu ordenador: nin os documentos nin ningún dato saen nunca a internet.
 
 QUE FAI
-• Le documentos .txt, .docx, .odt e .pdf (tamén escaneados, con OCR), imaxes (.jpg, .png, .tif e outras) e arquivos .zip, un a un ou un cartafol enteiro.
-• Garda o resultado co mesmo formato ca o orixinal: os .docx e .odt conservan táboas, listas e estilos; nos PDF os datos elimínanse de verdade do ficheiro, non se tapan cun recadro.
-• Detecta persoas e máis de quince tipos de identificador: DNI/NIE, pasaporte, teléfono, correo, enderezo, matrícula, IBAN, tarxeta, número da Seguridade Social, referencia catastral, número de colexiado, CSV, números de referencia e de expediente, N.R.P.
+• Le documentos .txt, .docx, .odt e .pdf (tamén escaneados, con OCR), follas de cálculo (.xlsx, .ods, .csv), imaxes (.jpg, .png, .tif e outras) e arquivos .zip, un a un ou un cartafol enteiro.
+• Garda o resultado co mesmo formato ca o orixinal: os .docx e .odt conservan táboas, listas e estilos; nos PDF os datos elimínanse de verdade do ficheiro, non se tapan cun recadro; as follas de cálculo conservan as súas follas, celas e formatos, pero non os gráficos, imaxes, ligazóns nin metadatos, e o programa avisa do que quita.
+• Detecta persoas e máis de quince tipos de identificador: DNI/NIE, pasaporte, teléfono, correo, enderezo, matrícula, IBAN, tarxeta, número da Seguridade Social, referencia catastral, número de colexiado, CSV, números de referencia e de expediente, N.R.P., e o usuario do equipo nas rutas de ficheiro (C:\Users\…).
 • Dá a cada persoa un código estable, o mesmo en todos os documentos dun caso. Dous nomes iguais sen un DNI que o confirme nunca se fusionan: trátanse como persoas distintas e o programa avisa do posible homónimo.
 • Revisa tamén o nome do ficheiro, para que non deixe á vista a identidade que o contido xa tapa.
 • Se o pides, garda ademais unha copia en Markdown (.md) do texto xa anonimizado, cos seus títulos, listas, táboas e páxinas, lista para lela con outras ferramentas sen convertela.
@@ -172,7 +172,7 @@ Primeira versión publicada na Microsoft Store. Os datos de traballo (rexistro c
 
 **Características do produto** (ata 20, unha por liña):
 - Funciona 100 % en local: os documentos nunca saen do ordenador
-- .txt, .docx, .odt, .pdf (tamén escaneados), imaxes e .zip
+- .txt, .docx, .odt, .pdf (tamén escaneados), follas de cálculo, imaxes e .zip
 - Conserva o formato orixinal do documento
 - Redacción real en PDF: o dato elimínase, non se tapa
 - Máis de 15 tipos de identificador: DNI/NIE, IBAN, teléfono, enderezo, CSV…

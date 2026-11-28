@@ -18,7 +18,7 @@ El programa se ofrece gratis y «tal cual», sin garantía de ningún tipo, en l
 
 La conversión a Markdown es automática: puede perder o alterar parte del contenido (tablas complejas, texto reconocido por OCR, cabeceras y pies que quita la opción «Ahorro para IA») y no convierte lo que el documento guarda fuera del texto visible (metadatos, algunos comentarios, objetos incrustados). Antes de basarse en un `.md`, el usuario debe comprobar que recoge lo que necesita del original.
 
-En el modo anonimizado, la detección de datos personales es automática y **no garantiza encontrar todos los datos de un documento real**: puede dejar alguno sin tapar o tapar algo que no es un dato personal. Las hojas de cálculo, presentaciones, páginas web y correos solo se convierten sin anonimizar. Por eso, antes de pasar a otra persona o a un servicio en línea un `.md` anonimizado, el usuario debe:
+En el modo anonimizado, la detección de datos personales es automática y **no garantiza encontrar todos los datos de un documento real**: puede dejar alguno sin tapar o tapar algo que no es un dato personal. Las presentaciones, páginas web y correos solo se convierten sin anonimizar. Al anonimizar una hoja de cálculo, el `.md` incluye también sus hojas, filas y columnas ocultas, ya anonimizadas. Por eso, antes de pasar a otra persona o a un servicio en línea un `.md` anonimizado, el usuario debe:
 
 - revisarlo, preferiblemente con el modo «Revisar cada documento antes de guardarlo»;
 - si ha usado el modo automático, tener en cuenta que los `.md` se guardan sin revisión humana (llevan «revisado: no») y revisarlos todos, empezando por los que el resumen final lista como «Documentos con posibles fugas»: que un documento no esté en esa lista no significa que no conserve ningún dato;
@@ -78,7 +78,7 @@ O programa ofrécese gratis e «tal cal», sen garantía de ningún tipo, nos te
 
 A conversión a Markdown é automática: pode perder ou alterar parte do contido (táboas complexas, texto recoñecido por OCR, cabeceiras e pés que quita a opción «Aforro para IA») e non converte o que o documento garda fóra do texto visible (metadatos, algúns comentarios, obxectos incrustados). Antes de basearse nun `.md`, o usuario debe comprobar que recolle o que precisa do orixinal.
 
-No modo anonimizado, a detección de datos persoais é automática e **non garante atopar todos os datos dun documento real**: pode deixar algún sen tapar ou tapar algo que non é un dato persoal. As follas de cálculo, presentacións, páxinas web e correos só se converten sen anonimizar. Por iso, antes de lle pasar a outra persoa ou a un servizo en liña un `.md` anonimizado, o usuario debe:
+No modo anonimizado, a detección de datos persoais é automática e **non garante atopar todos os datos dun documento real**: pode deixar algún sen tapar ou tapar algo que non é un dato persoal. As presentacións, páxinas web e correos só se converten sen anonimizar. Ao anonimizar unha folla de cálculo, o `.md` inclúe tamén as súas follas, filas e columnas agochadas, xa anonimizadas. Por iso, antes de lle pasar a outra persoa ou a un servizo en liña un `.md` anonimizado, o usuario debe:
 
 - revisalo, preferiblemente co modo «Revisar cada documento antes de gardalo»;
 - se usou o modo automático, ter en conta que os `.md` se gardan sen revisión humana (levan «revisado: non») e revisalos todos, comezando polos que o resumo final lista como «Documentos con posibles fugas»: que un documento non estea nesa lista non significa que non conserve ningún dato;

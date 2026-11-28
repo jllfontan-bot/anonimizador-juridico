@@ -73,7 +73,7 @@ PENSADO PARA GASTAR MENOS TOKENS
 CON O SIN ANONIMIZAR
 • Convertir sin anonimizar: el .md conserva los datos personales y el programa lo avisa con claridad, porque al pasarlo a una IA en línea esos datos salen del equipo.
 • Convertir anonimizando: los nombres, DNI y demás datos personales pasan a códigos, y la correspondencia queda en un registro cifrado en tu ordenador, de modo que una persona recibe siempre el mismo código. Por defecto revisas cada documento antes de guardarlo. En modo automático no se detiene: cada .md lo indica (revisado: no), los que tienen posibles fugas llevan además «posibles_fugas» en la cabecera y, al terminar, el resumen lista los documentos con posibles fugas, con un botón «Revisar» para cada uno. Revisa siempre todos los .md antes de usarlos: ninguna detección automática lo encuentra todo.
-• Las hojas de cálculo, presentaciones, páginas web y correos solo se convierten sin anonimizar, hasta que cada formato tenga sus propias pruebas de fugas.
+• Las hojas de cálculo (.xlsx, .ods, .csv) también se convierten anonimizando, celda a celda; sus hojas, filas y columnas ocultas van entonces al .md, anonimizadas, y el programa avisa de lo que no pasa al .md (gráficos, imágenes, enlaces…). Las presentaciones, páginas web y correos solo se convierten sin anonimizar, hasta que cada formato tenga sus propias pruebas de fugas.
 
 TODO EN LOCAL, SIN PUERTOS ABIERTOS
 No hay cuentas, ni publicidad, ni analítica. El programa no se conecta a internet ni abre ningún puerto en el ordenador: la ventana llama directamente al programa, sin servidor. El reconocimiento de texto y todo lo necesario van dentro del paquete.
@@ -144,7 +144,7 @@ PENSADO PARA GASTAR MENOS TOKENS
 CON OU SEN ANONIMIZAR
 • Converter sen anonimizar: o .md conserva os datos persoais e o programa avísao con claridade, porque ao pasalo a unha IA en liña eses datos saen do equipo.
 • Converter anonimizando: os nomes, DNI e demais datos persoais pasan a códigos, e a correspondencia queda nun rexistro cifrado no teu ordenador, de modo que unha persoa recibe sempre o mesmo código. Por defecto revisas cada documento antes de gardalo. En modo automático non se detén: cada .md indícao (revisado: non), os que teñen posibles fugas levan ademais «posibles_fugas» na cabeceira e, ao rematar, o resumo lista os documentos con posibles fugas, cun botón «Revisar» para cada un. Revisa sempre todos os .md antes de usalos: ningunha detección automática o atopa todo.
-• As follas de cálculo, presentacións, páxinas web e correos só se converten sen anonimizar, ata que cada formato teña as súas propias probas de fugas.
+• As follas de cálculo (.xlsx, .ods, .csv) tamén se converten anonimizando, cela a cela; as súas follas, filas e columnas agochadas van entón ao .md, anonimizadas, e o programa avisa do que non pasa ao .md (gráficos, imaxes, ligazóns…). As presentacións, páxinas web e correos só se converten sen anonimizar, ata que cada formato teña as súas propias probas de fugas.
 
 TODO EN LOCAL, SEN PORTOS ABERTOS
 Non hai contas, nin publicidade, nin analítica. O programa non se conecta a internet nin abre ningún porto no ordenador: a xanela chama directamente ao programa, sen servidor. O recoñecemento de texto e todo o necesario van dentro do paquete.
