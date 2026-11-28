@@ -272,7 +272,7 @@ def cargar_documento_estruturado(ruta: str):
     if sufixo in imaxes.FORMATOS:
         return imaxes.cargar(str(ruta_p))
 
-    if sufixo in follas_anonimizadas.FORMATOS:  # .csv/.xlsx: cela a cela, para escribilos de volta
+    if sufixo in follas_anonimizadas.FORMATOS:  # .csv/.xlsx/.ods: cela a cela, para escribilos de volta
         return follas_anonimizadas.cargar(str(ruta_p))
 
     return ruta_p.read_text(encoding="utf-8"), None

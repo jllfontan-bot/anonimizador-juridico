@@ -83,7 +83,7 @@ _ETIQUETA_REDACCION = {
 }
 
 FORMATOS_CON_ESTRUTURA = (".docx", ".odt", ".pdf", *imaxes.FORMATOS, *follas_anonimizadas.FORMATOS)
-# O que o anonimizador sabe ler. As follas (.csv/.xlsx) non están en
+# O que o anonimizador sabe ler. As follas (.csv/.xlsx/.ods) non están en
 # `lectura.EXTENSIONS_SOPORTADAS`: no Reductor (sen anonimizar) segue lendoas
 # `formatos.follas`, que as converte en táboas Markdown.
 EXTENSIONS_ANONIMIZABLES = (*EXTENSIONS_SOPORTADAS, *follas_anonimizadas.FORMATOS)
@@ -850,7 +850,7 @@ def ruta_saida_por_defecto(
     persoas_do_documento: list | None = None,
     ruta_provisional_propia: str | None = None,
 ) -> str:
-    """Para .docx/.odt/.pdf/imaxes/.csv/.xlsx e .zip mantén a mesma extensión (conserva formato,
+    """Para .docx/.odt/.pdf/imaxes/.csv/.xlsx/.ods e .zip mantén a mesma extensión (conserva formato,
     ou estrutura de cartafoles no caso do zip), e un .md segue sendo .md;
     para calquera outro formato de entrada, garda coma .txt plano. Sen `cartafol_saida`, o
     ficheiro final vai canda o orixinal (comportamento de sempre); con el,
@@ -1416,7 +1416,7 @@ def anonimizar_e_gardar(
 ) -> tuple:
     """Anonimiza `ruta_entrada` e garda en `ruta_saida`. Conserva o formato
     orixinal (incluída a mestura de formatos dentro de cada parágrafo)
-    cando a entrada é .docx/.odt/.pdf/imaxe/.csv/.xlsx E a saída pide a mesma extensión; en
+    cando a entrada é .docx/.odt/.pdf/imaxe/.csv/.xlsx/.ods E a saída pide a mesma extensión; en
     calquera outro caso garda coma texto plano. Con `copia_md`, garda
     ademais a copia Markdown (`markdown_ia.copia_do_anonimizador`) en
     `<ruta_saida>.md`."""

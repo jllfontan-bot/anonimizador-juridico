@@ -1,4 +1,4 @@
-"""Follas de cálculo (.csv e .xlsx) anonimizadas CONSERVANDO o formato.
+"""Follas de cálculo (.csv, .xlsx e .ods) anonimizadas CONSERVANDO o formato.
 
 Antes un `.csv` entraba coma texto plano (`read_text`) e saía coma
 `.anonimizado.txt`, e un `.xlsx` nin se podía ler (binario). Aquí cada cela
@@ -40,6 +40,16 @@ expresamente (lista branca), nunca unha copia do paquete orixinal:
     formato condicional, filtros, cabeceiras e pés de impresión,
     configuración de impresión, ligazóns externas, macros e calquera
     parte que openpyxl non entenda.
+.ods: coma o .xlsx, constrúese de novo (lista branca): ver a sección .ods
+máis abaixo.
+
+Avisos: o que o arquivo de saída xa non leva (ou leva cambiado) cóntase en
+`contexto["avisos"]` [(código, cantos)]; `pipeline` pásao a
+`informe["avisos_formato"]` e `textos_avisos` dá os textos (web, liña de
+comandos, Reductor). Só cantidades, nunca contido do arquivo.
+
+Rutas co usuario do equipo nas celas ("C:\\Users\\AnaPena\\..."): tápaas
+o recoñecedor común (`recognizers._RUTA_USUARIO`), coma en calquera formato.
 Sen dependencias do NER: isto só le e escribe (o NER vai en `pipeline`).
 """
 
@@ -54,7 +64,7 @@ from copy import copy
 from dataclasses import dataclass
 from pathlib import Path
 
-FORMATOS = (".csv", ".xlsx")
+FORMATOS = (".csv", ".xlsx", ".ods")
 TIPOS = tuple(f[1:] for f in FORMATOS)
 
 # Filas onde se busca a cabeceira dunha táboa (igual ca nas táboas dos PDF).
@@ -118,7 +128,7 @@ class _Avisos:
         "agochado", "metadatos", "comentarios_autor", "comentarios_fios", "anotacions_autor", "nomes_definidos",
         "graficos", "imaxes", "formas", "obxectos", "ligazons", "ligazons_externas", "formulas_valor",
         "formulas_baleiras", "formato_numerico", "validacions", "formato_condicional", "filtros",
-        "cabeceiras_pes", "proteccion", "cambios", "macros", "miniatura", "configuracion",
+        "cabeceiras_pes", "proteccion", "cambios", "macros", "miniatura", "configuracion", "formato_ods",
     )
 
     def __init__(self):
@@ -196,12 +206,14 @@ def _contexto(tipo: str, construtor: _Texto, **resto) -> tuple:
 
 
 def cargar(ruta: str) -> tuple:
-    """(texto, contexto) dun .csv ou .xlsx (ver o docstring do módulo)."""
+    """(texto, contexto) dun .csv, .xlsx ou .ods (ver o docstring do módulo)."""
     sufixo = Path(ruta).suffix.lower()
     if sufixo == ".csv":
         return _cargar_csv(ruta)
     if sufixo == ".xlsx":
         return _cargar_xlsx(ruta)
+    if sufixo == ".ods":
+        return _cargar_ods(ruta)
     raise ValueError(f"Formato de folla non soportado: {sufixo}")
 
 
@@ -276,6 +288,8 @@ def gardar(contexto: dict, texto_final: str, ruta_saida: str, substitucions: lis
     textos = textos_finais(contexto, texto_final, substitucions)
     if contexto["tipo"] == "csv":
         _gardar_csv(contexto, textos, ruta_saida)
+    elif contexto["tipo"] == "ods":
+        _gardar_ods(contexto, textos, ruta_saida)
     else:
         _gardar_xlsx(contexto, textos, ruta_saida)
 
@@ -420,11 +434,11 @@ def _plan_da_cela(cela, valor_gardado, avisos: "_Avisos | None" = None):
     avisos = avisos if avisos is not None else _Avisos()
     valor = cela.value
     if isinstance(valor, (ArrayFormula, DataTableFormula)) or cela.data_type == "f":
-        if cela.data_type == "f" and _formula_segura(valor):
-            return None, ("formula", valor)
         if _FUNCIONS_DO_EQUIPO.search(str(getattr(valor, "text", valor) or "")):
             avisos.contar("formulas_baleiras")
             return None, None  # CELL("filename"), INFO("directory"): rutas co usuario do equipo
+        if cela.data_type == "f" and _formula_segura(valor):
+            return None, ("formula", valor)
         valor = valor_gardado  # o que mostraba o programa: anonimízase coma unha cela máis
         avisos.contar("formulas_baleiras" if valor is None or valor == "" else "formulas_valor")
     if valor is None:
@@ -629,3 +643,586 @@ def _gardar_xlsx(contexto: dict, textos: list, ruta_saida: str) -> None:
     # As fórmulas conservadas non levan valor gardado: que o programa as calcule ao abrir.
     novo.calculation.fullCalcOnLoad = True
     novo.save(str(ruta_saida))
+
+
+# -- .ods ----------------------------------------------------------------------
+#
+# Coma o .xlsx: o documento de saída CONSTRÚESE DE NOVO con odfpy e só leva o
+# que se copia aquí (lista branca). Copia: as follas (tamén as agochadas, co
+# seu estado) co nome anonimizado; os valores (texto e números anonimizados;
+# datas, horas e booleanos tal cal); filas e columnas agochadas, anchos e
+# altos; celas combinadas (e o texto das cubertas, anonimizado); as
+# anotacións (texto anonimizado, SEN `dc:creator` nin `dc:date`); un estilo
+# de cela reducido a letra, cor, fondo, bordos e aliñación (só atributos
+# coñecidos, nunca texto); as fórmulas sen texto literal nin referencias a
+# outras follas, libros ou nomes. Non copia: `meta.xml` (queda só o xerador),
+# `settings.xml`, `Thumbnails/`, imaxes, gráficos e obxectos (`Object N/`),
+# formas e caixas de texto, ligazóns (`text:a`: queda o texto), rexistro de
+# cambios, nomes definidos, validacións, filtros, formato condicional,
+# cabeceiras e pés, estilos con nome, formatos de número, macros.
+
+_MAX_REPETICIONS_ODS = 10000  # filas ou celas con contido repetidas que se expanden; máis, erro (non se perde nada calado)
+_MAX_COLUMNAS_ODS = 16384
+_REFERENCIA_ODS = re.compile(
+    r"\[\.\$?[A-Z]{1,3}(?:\$?\d+)?(?::\.\$?[A-Z]{1,3}(?:\$?\d+)?)?\]")
+_NUMERO_ODS = re.compile(r"-?\d+(?:\.\d+)?(?:[Ee][-+]?\d+)?")
+_DATA_ODS = re.compile(r"-?\d{4,}-\d\d-\d\d(?:T\d\d:\d\d:\d\d(?:\.\d+)?)?")
+_HORA_ODS = re.compile(r"-?P(?:\d+D)?T?(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?")
+_MOEDA_ODS = re.compile(r"[A-Z]{3}")
+_VALOR_ESTILO_SEGURO = re.compile(r"[\w#.%(), +-]{1,64}")
+_FORMAS_ODS = ("custom-shape", "rect", "ellipse", "line", "polyline", "polygon", "path", "connector", "caption",
+               "measure", "circle", "regular-polygon", "control")
+_CAMPOS_ODS = ("sheet-name", "page-number", "page-count", "date", "time", "file-name", "title", "chapter")
+
+
+def _ns_ods():
+    from odf import namespaces
+
+    return namespaces
+
+
+def _atributos_estilo_ods() -> dict:
+    ns = _ns_ods()
+    bordos = [(ns.FONS, f"border{lado}") for lado in ("", "-top", "-bottom", "-left", "-right")]
+    return {
+        "table-cell-properties": {(ns.FONS, "background-color"), (ns.FONS, "wrap-option"),
+                                  (ns.STYLENS, "vertical-align"), (ns.FONS, "padding"), *bordos},
+        "text-properties": {(ns.FONS, "font-weight"), (ns.FONS, "font-style"), (ns.FONS, "color"),
+                            (ns.FONS, "font-size"), (ns.STYLENS, "text-underline-style"),
+                            (ns.STYLENS, "text-underline-width"), (ns.STYLENS, "text-underline-color")},
+        "paragraph-properties": {(ns.FONS, "text-align")},
+    }
+
+
+def _formula_ods_segura(formula) -> bool:
+    """Coma `_formula_segura` para a sintaxe OpenFormula (`of:=SUM([.A1:.A3])`):
+    só funcións, operadores, números e referencias DA MESMA FOLLA (`[.A1]`).
+    Texto literal, outra folla (`[$Folla2.A1]`), outro libro, nomes
+    definidos ou funcións do equipo (CELL, INFO) fan que non o sexa."""
+    if not isinstance(formula, str):
+        return False
+    corpo = re.sub(r"^(?:of|oooc|msoxl):", "", formula)
+    if not corpo.startswith("=") or _FUNCIONS_DO_EQUIPO.search(corpo):
+        return False
+    corpo = corpo[1:]
+    if any(c in corpo for c in "\"'#{}"):
+        return False
+    resto = _REFERENCIA_ODS.sub(" 0 ", corpo)
+    if "[" in resto or "]" in resto or "$" in resto:
+        return False
+    for nome in re.finditer(r"[A-Za-z_][\w.]*", resto):
+        if not resto[nome.end():].lstrip().startswith("("):
+            return False  # un nome que non é unha función: nome definido
+    return True
+
+
+@dataclass
+class _CelaOds:
+    """O que se escribe dunha cela do .ods (ademais do seu texto, que vai a unha peza)."""
+    tipo: str = "string"  # office:value-type de saída: string, float, percentage, currency, date, time, boolean
+    valor: str | None = None  # office:value / date-value / time-value / boolean-value (xa validado)
+    moeda: str | None = None
+    formula: str | None = None  # só se é segura
+    cuberta: bool = False
+    columnas: int = 1  # number-columns-spanned
+    filas: int = 1  # number-rows-spanned
+    estilo: str | None = None  # clave de `contexto["estilos"]`
+    texto: str | None = None  # texto orixinal (o que vai ao NER), se ten
+    comentario: bool = False
+
+
+def _paragrafos_cela_ods(cela) -> list:
+    from .lectura import _texto_paragrafo_odt
+
+    ns = _ns_ods()
+    return [_texto_paragrafo_odt(f) for f in cela.childNodes
+            if getattr(f, "qname", None) in ((ns.TEXTNS, "p"), (ns.TEXTNS, "h"))]
+
+
+def _anotacion_ods(cela):
+    ns = _ns_ods()
+    for fillo in cela.childNodes:
+        if getattr(fillo, "qname", None) == (ns.OFFICENS, "annotation"):
+            return fillo
+    return None
+
+
+def _estilos_ods(documento) -> tuple:
+    """(estilos de cela seguros: nome -> {elemento: {(ns, atributo): valor}},
+    anchos de columna: nome -> ancho, altos de fila: nome -> alto, estilos de
+    folla agochada, estilos con formato de número ou estilo pai)."""
+    from odf.element import Element
+
+    ns = _ns_ods()
+    permitidos = _atributos_estilo_ods()
+    celas, anchos, altos, agochadas, con_formato = {}, {}, {}, set(), set()
+    for estilo in documento.automaticstyles.childNodes:
+        if not isinstance(estilo, Element) or estilo.qname != (ns.STYLENS, "style"):
+            continue
+        nome = estilo.getAttrNS(ns.STYLENS, "name")
+        familia = estilo.getAttrNS(ns.STYLENS, "family")
+        for propiedades in estilo.childNodes:
+            if not isinstance(propiedades, Element):
+                continue
+            local = propiedades.qname[1]
+            if familia == "table" and local == "table-properties":
+                if propiedades.getAttrNS(ns.TABLENS, "display") == "false":
+                    agochadas.add(nome)
+            elif familia == "table-column" and local == "table-column-properties":
+                ancho = propiedades.getAttrNS(ns.STYLENS, "column-width")
+                if ancho and _VALOR_ESTILO_SEGURO.fullmatch(ancho):
+                    anchos[nome] = ancho
+            elif familia == "table-row" and local == "table-row-properties":
+                alto = propiedades.getAttrNS(ns.STYLENS, "row-height")
+                if alto and _VALOR_ESTILO_SEGURO.fullmatch(alto):
+                    altos[nome] = alto
+            elif familia == "table-cell" and local in permitidos:
+                valores = {}
+                for clave in permitidos[local]:
+                    valor = propiedades.getAttrNS(*clave)
+                    if valor and _VALOR_ESTILO_SEGURO.fullmatch(valor):
+                        valores[clave] = valor
+                if valores:
+                    celas.setdefault(nome, {})[local] = valores
+        if familia == "table-cell" and (estilo.getAttrNS(ns.STYLENS, "data-style-name")
+                                        or estilo.getAttrNS(ns.STYLENS, "parent-style-name") not in (None, "", "Default")):
+            con_formato.add(nome)
+    return celas, anchos, altos, agochadas, con_formato
+
+
+def _texto_sen_campos_ods(no) -> str:
+    """Texto dunha cabeceira ou pé sen os campos (nome da folla, páxina...)."""
+    from odf.element import Element, Text
+
+    if isinstance(no, Text):
+        return no.data
+    if isinstance(no, Element) and no.qname[1] in _CAMPOS_ODS:
+        return ""
+    return "".join(_texto_sen_campos_ods(f) for f in getattr(no, "childNodes", []))
+
+
+def _avisos_do_documento_ods(ruta: str, documento, avisos: _Avisos) -> None:
+    import zipfile
+
+    from odf.element import Element
+
+    ns = _ns_ods()
+    with zipfile.ZipFile(ruta) as zf:
+        nomes = zf.namelist()
+        graficos = obxectos = 0
+        for cartafol in sorted({n.split("/", 1)[0] for n in nomes if n.startswith("Object ") and "/" in n}):
+            contido = f"{cartafol}/content.xml"
+            if contido in nomes and b"<office:chart" in zf.read(contido):
+                graficos += 1
+            else:
+                obxectos += 1
+    avisos.contar("graficos", graficos)
+    avisos.contar("obxectos", obxectos)
+    avisos.contar("imaxes", sum(1 for n in nomes if n.startswith("Pictures/") and not n.endswith("/")))
+    avisos.contar("miniatura", int(any(n.startswith("Thumbnails/") for n in nomes)))
+    avisos.contar("configuracion", int("settings.xml" in nomes))
+    avisos.contar("macros", int(any(n.startswith(("Basic/", "Scripts/")) for n in nomes)))
+
+    meta = [f for f in documento.meta.childNodes if isinstance(f, Element)
+            and f.qname[1] in ("initial-creator", "creator", "title", "subject", "keyword", "description",
+                               "user-defined", "printed-by") and str(f).strip()]
+    avisos.contar("metadatos", int(bool(meta)))
+
+    corpo = documento.spreadsheet
+    contas: dict = {}
+
+    def percorrer(no):
+        for fillo in no.childNodes:
+            if not isinstance(fillo, Element):
+                continue
+            espazo, local = fillo.qname
+            if espazo == ns.DRAWNS:
+                if local == "frame":
+                    if not any(isinstance(n, Element) and n.qname[1] in ("image", "object", "object-ole")
+                               for n in fillo.childNodes):
+                        contas["formas"] = contas.get("formas", 0) + 1
+                    continue
+                if local in _FORMAS_ODS:
+                    contas["formas"] = contas.get("formas", 0) + 1
+                    continue
+            elif espazo == ns.TEXTNS and local == "a":
+                contas["ligazons"] = contas.get("ligazons", 0) + 1
+            elif espazo == ns.OFFICENS and local == "annotation":
+                if any(isinstance(n, Element) and n.qname[0] == ns.DCNS for n in fillo.childNodes):
+                    contas["anotacions_autor"] = contas.get("anotacions_autor", 0) + 1
+            elif espazo == ns.TABLENS and local in ("named-range", "named-expression"):
+                contas["nomes_definidos"] = contas.get("nomes_definidos", 0) + 1
+            elif espazo == ns.TABLENS and local == "content-validation":
+                contas["validacions"] = contas.get("validacions", 0) + 1
+            elif espazo == ns.TABLENS and local == "tracked-changes" and fillo.childNodes:
+                contas["cambios"] = 1
+            elif espazo == ns.TABLENS and local == "filter":
+                contas["filtros"] = 1
+            elif local == "conditional-format":
+                contas["formato_condicional"] = contas.get("formato_condicional", 0) + 1
+            elif espazo == ns.TABLENS and local == "table" and fillo.getAttrNS(ns.TABLENS, "protected") == "true":
+                contas["proteccion"] = 1
+            percorrer(fillo)
+
+    percorrer(corpo)
+    if corpo.getAttrNS(ns.TABLENS, "structure-protected") == "true":
+        contas["proteccion"] = 1
+    for codigo, n in contas.items():
+        avisos.contar(codigo, n)
+    cabeceiras = any(
+        _texto_sen_campos_ods(rexion).strip()
+        for paxina in documento.masterstyles.childNodes if isinstance(paxina, Element)
+        for rexion in paxina.childNodes
+        if isinstance(rexion, Element) and rexion.qname[0] == ns.STYLENS
+        and rexion.qname[1].startswith(("header", "footer")))
+    avisos.contar("cabeceiras_pes", int(cabeceiras))
+
+
+def _plan_da_cela_ods(cela, avisos: _Avisos) -> "_CelaOds | None":
+    """O que se escribe da cela (sen estilo, cuberta nin expansión) ou None
+    se queda baleira. O texto que ve o NER vai en `.texto`."""
+    ns = _ns_ods()
+    formula = cela.getAttrNS(ns.TABLENS, "formula") or None
+    tipo = cela.getAttrNS(ns.OFFICENS, "value-type") or None
+    texto = "\n".join(_paragrafos_cela_ods(cela))
+    plan = _CelaOds()
+    if formula:
+        if _FUNCIONS_DO_EQUIPO.search(formula):
+            avisos.contar("formulas_baleiras")
+            return None  # CELL("filename"), INFO("directory"): rutas co usuario do equipo
+        if _formula_ods_segura(formula):
+            plan.formula = formula
+        else:
+            avisos.contar("formulas_valor" if texto or cela.getAttrNS(ns.OFFICENS, "value") else "formulas_baleiras")
+    if tipo in ("float", "percentage", "currency"):
+        valor = cela.getAttrNS(ns.OFFICENS, "value") or ""
+        if _NUMERO_ODS.fullmatch(valor):
+            plan.tipo, plan.valor = tipo, valor
+            moeda = cela.getAttrNS(ns.OFFICENS, "currency") or ""
+            plan.moeda = moeda if tipo == "currency" and _MOEDA_ODS.fullmatch(moeda) else None
+            plan.texto = _texto_numero(float(valor))  # o número (un teléfono, un DNI sen letra) pasa polo NER
+            return plan
+    elif tipo == "date":
+        valor = cela.getAttrNS(ns.OFFICENS, "date-value") or ""
+        if _DATA_ODS.fullmatch(valor):
+            plan.tipo, plan.valor = "date", valor
+            return plan
+    elif tipo == "time":
+        valor = cela.getAttrNS(ns.OFFICENS, "time-value") or ""
+        if _HORA_ODS.fullmatch(valor) and valor != "P":
+            plan.tipo, plan.valor = "time", valor
+            return plan
+    elif tipo == "boolean":
+        valor = cela.getAttrNS(ns.OFFICENS, "boolean-value") or ""
+        if valor in ("true", "false"):
+            plan.tipo, plan.valor = "boolean", valor
+            return plan
+    # Texto (tamén un número ou unha data sen valor válido: o que se ve, coma texto).
+    if not texto and not plan.formula:
+        return None
+    plan.texto = _sen_retornos(texto) if texto else None
+    return plan
+
+
+def _cargar_ods(ruta: str) -> tuple:
+    from odf.opendocument import load
+
+    from .formatos._odf import _elementos, _repeticions
+
+    ns = _ns_ods()
+    documento = load(ruta)
+    avisos = _Avisos()
+    _avisos_do_documento_ods(ruta, documento, avisos)
+    estilos, anchos, altos, estilos_agochados, con_formato = _estilos_ods(documento)
+    construtor = _Texto()
+    follas = []  # por folla: {"agochada", "columnas": [(n, ancho, oculta)], "filas": {fila: (alto, oculta)}, "celas": {(fila, col): _CelaOds}}
+    usados_estilos: set = set()
+    formato_perdido = 0
+    taboas = [t for t in documento.spreadsheet.childNodes if getattr(t, "qname", None) == (ns.TABLENS, "table")]
+    for n_folla, taboa in enumerate(taboas):
+        nome = taboa.getAttrNS(ns.TABLENS, "name") or ""
+        construtor.liña([(_sen_retornos(nome), "titulo", n_folla, 0, 0, nome)])
+        folla = {"agochada": taboa.getAttrNS(ns.TABLENS, "style-name") in estilos_agochados,
+                 "columnas": [], "filas": {}, "celas": {}}
+        follas.append(folla)
+        agochado = folla["agochada"]
+        posicion = 0
+        for columna in _elementos(taboa, "table-column"):
+            veces = min(_repeticions(columna, "number-columns-repeated"), _MAX_COLUMNAS_ODS - posicion)
+            if veces <= 0:
+                break
+            oculta = columna.getAttrNS(ns.TABLENS, "visibility") in ("collapse", "filter")
+            folla["columnas"].append((veces, anchos.get(columna.getAttrNS(ns.TABLENS, "style-name")), oculta))
+            posicion += veces
+        comentarios, filas_pezas = [], {}
+        numero_fila = 0
+        for fila in _elementos(taboa, "table-row"):
+            repeticions = _repeticions(fila, "number-rows-repeated")
+            oculta = fila.getAttrNS(ns.TABLENS, "visibility") in ("collapse", "filter")
+            alto = altos.get(fila.getAttrNS(ns.TABLENS, "style-name"))
+            celas_fila, columna = [], 0
+            for cela in fila.childNodes:
+                if getattr(cela, "qname", None) not in ((ns.TABLENS, "table-cell"), (ns.TABLENS, "covered-table-cell")):
+                    continue
+                veces = _repeticions(cela, "number-columns-repeated")
+                plan = _plan_da_cela_ods(cela, avisos)
+                anotacion = _anotacion_ods(cela)
+                texto_comentario = "\n".join(_paragrafos_cela_ods(anotacion)) if anotacion is not None else ""
+                estilo = cela.getAttrNS(ns.TABLENS, "style-name")
+                expansion_columnas = _repeticions(cela, "number-columns-spanned")
+                expansion_filas = _repeticions(cela, "number-rows-spanned")
+                expandida = expansion_columnas > 1 or expansion_filas > 1
+                if plan is None and (texto_comentario or expandida):
+                    plan = _CelaOds()
+                if plan is not None:
+                    if veces > _MAX_REPETICIONS_ODS or columna + veces > _MAX_COLUMNAS_ODS:
+                        raise ValueError("folla .ods con demasiadas celas repetidas")
+                    if estilo in con_formato and plan.tipo not in ("string", "date"):
+                        formato_perdido += veces
+                    plan.cuberta = cela.qname[1] == "covered-table-cell"
+                    plan.columnas = min(expansion_columnas, 1024)
+                    plan.filas = min(expansion_filas, 65536)
+                    plan.estilo = estilo if estilo in estilos else None
+                    plan.comentario = bool(texto_comentario)
+                    for k in range(veces):
+                        celas_fila.append((columna + k, plan, texto_comentario))
+                columna += veces
+            if not celas_fila:
+                if oculta or alto:
+                    for k in range(min(repeticions, _MAX_REPETICIONS_ODS)):
+                        folla["filas"][numero_fila + k] = (alto, oculta)
+                numero_fila += repeticions
+                continue
+            if repeticions > _MAX_REPETICIONS_ODS:
+                raise ValueError("folla .ods con demasiadas filas repetidas")
+            agochado = agochado or oculta
+            for k in range(repeticions):
+                fila_actual = numero_fila + k
+                folla["filas"][fila_actual] = (alto, oculta)
+                for columna_cela, plan, texto_comentario in celas_fila:
+                    folla["celas"][(fila_actual, columna_cela)] = plan
+                    if plan.estilo:
+                        usados_estilos.add(plan.estilo)
+                    if plan.texto:
+                        filas_pezas.setdefault(fila_actual, []).append(
+                            (plan.texto, "cela", n_folla, fila_actual, columna_cela, plan.texto))
+                    if texto_comentario:
+                        comentarios.append((_sen_retornos(texto_comentario), "comentario", n_folla, fila_actual,
+                                            columna_cela, None))
+            numero_fila += repeticions
+        columnas_con_celas = {c for (_, c) in folla["celas"]}
+        if any(i in columnas_con_celas for i, _ in _columnas_ocultas(folla)):
+            agochado = True
+        avisos.contar("agochado", int(agochado and bool(folla["celas"])))
+        for fila in sorted(filas_pezas):
+            construtor.liña(filas_pezas[fila])
+        for comentario in comentarios:
+            construtor.liña([comentario])
+    avisos.contar("formato_ods", formato_perdido)
+    return _contexto("ods", construtor, follas=follas, avisos=avisos.lista(),
+                     estilos={n: e for n, e in estilos.items() if n in usados_estilos})
+
+
+def _columnas_ocultas(folla: dict):
+    """(índice, agochada) das columnas declaradas."""
+    posicion = 0
+    for veces, _, oculta in folla["columnas"]:
+        if oculta:
+            for i in range(posicion, min(posicion + veces, posicion + 1024)):
+                yield i, True
+        posicion += veces
+
+
+def _engadir_texto_ods(elemento, texto: str) -> None:
+    """Un `text:p` por liña (os espazos e tabuladores, coma `text:s`/`text:tab`)."""
+    from odf import teletype
+    from odf.text import P
+
+    for liña in texto.split("\n"):
+        parrafo = P()
+        teletype.addTextToElement(parrafo, liña)
+        elemento.addElement(parrafo)
+
+
+def _gardar_ods(contexto: dict, textos: list, ruta_saida: str) -> None:
+    from odf.number import DateStyle, Day, Month, Text as TextoNumero, Year
+    from odf.office import Annotation
+    from odf.opendocument import OpenDocumentSpreadsheet
+    from odf.style import Style, TableColumnProperties, TableProperties, TableRowProperties
+    from odf.table import CoveredTableCell, Table, TableCell, TableColumn, TableRow
+
+    titulos, celas_texto, comentarios = {}, {}, {}
+    for peza, texto in zip(contexto["pezas"], textos):
+        if peza.clase == "titulo":
+            titulos[peza.folla] = texto
+        elif peza.clase == "comentario":
+            comentarios[(peza.folla, peza.fila, peza.columna)] = texto
+        else:
+            celas_texto[(peza.folla, peza.fila, peza.columna)] = texto
+
+    documento = OpenDocumentSpreadsheet()
+    estilos_auto = documento.automaticstyles
+    estilos_folla = {}
+    for agochada in (False, True):
+        estilo = Style(name="ta" + ("2" if agochada else "1"), family="table")
+        estilo.addElement(TableProperties(display="false" if agochada else "true"))
+        estilos_auto.addElement(estilo)
+        estilos_folla[agochada] = estilo
+    estilo_data = DateStyle(name="N_data")
+    for parte in (Year(style="long"), TextoNumero(text="-"), Month(style="long"), TextoNumero(text="-"),
+                  Day(style="long")):
+        estilo_data.addElement(parte)
+    estilos_auto.addElement(estilo_data)
+    cache: dict = {}
+
+    def estilo_xerado(clave, crear):
+        if clave not in cache:
+            estilo = crear(f"x{len(cache) + 1}")
+            estilos_auto.addElement(estilo)
+            cache[clave] = estilo
+        return cache[clave]
+
+    def estilo_columna(ancho):
+        def crear(nome):
+            estilo = Style(name=nome, family="table-column")
+            estilo.addElement(TableColumnProperties(columnwidth=ancho))
+            return estilo
+        return estilo_xerado(("co", ancho), crear)
+
+    def estilo_fila(alto):
+        def crear(nome):
+            estilo = Style(name=nome, family="table-row")
+            estilo.addElement(TableRowProperties(rowheight=alto, useoptimalrowheight="false"))
+            return estilo
+        return estilo_xerado(("ro", alto), crear)
+
+    def estilo_cela(nome_orixinal, data: bool):
+        if nome_orixinal is None and not data:
+            return None
+
+        def crear(nome):
+            estilo = Style(name=nome, family="table-cell", **({"datastylename": estilo_data} if data else {}))
+            for local, valores in contexto["estilos"].get(nome_orixinal, {}).items():
+                propiedades = _elemento_propiedades_ods(local)
+                for (espazo, atributo), valor in valores.items():
+                    propiedades.setAttrNS(espazo, atributo, valor)
+                estilo.addElement(propiedades)
+            return estilo
+        return estilo_xerado(("ce", nome_orixinal, data), crear)
+
+    usados: set = set()
+    for n_folla, folla in enumerate(contexto["follas"]):
+        taboa = Table(name=_nome_folla(titulos.get(n_folla, ""), usados, n_folla),
+                      stylename=estilos_folla[folla["agochada"]])
+        max_columna = max((c + plan.columnas for (_, c), plan in folla["celas"].items()), default=1)
+        posicion = 0
+        for veces, ancho, oculta in folla["columnas"]:
+            if posicion >= max_columna:
+                break
+            veces = min(veces, max_columna - posicion)
+            atributos = {"numbercolumnsrepeated": veces} if veces > 1 else {}
+            if ancho:
+                atributos["stylename"] = estilo_columna(ancho)
+            if oculta:
+                atributos["visibility"] = "collapse"
+            taboa.addElement(TableColumn(**atributos))
+            posicion += veces
+        if posicion < max_columna:
+            taboa.addElement(TableColumn(**({"numbercolumnsrepeated": max_columna - posicion}
+                                            if max_columna - posicion > 1 else {})))
+        por_fila: dict = {}
+        for (fila, columna), plan in folla["celas"].items():
+            por_fila.setdefault(fila, {})[columna] = plan
+        ultima = max([*por_fila, *[f for f, (_, oculta) in folla["filas"].items() if oculta]], default=-1)
+        numero = 0
+        while numero <= ultima:
+            alto, oculta = folla["filas"].get(numero, (None, False))
+            atributos = {}
+            if alto:
+                atributos["stylename"] = estilo_fila(alto)
+            if oculta:
+                atributos["visibility"] = "collapse"
+            if numero not in por_fila:  # filas baleiras seguidas e iguais: unha soa repetida
+                seguinte = numero + 1
+                while seguinte <= ultima and seguinte not in por_fila and \
+                        folla["filas"].get(seguinte, (None, False)) == (alto, oculta):
+                    seguinte += 1
+                if seguinte - numero > 1:
+                    atributos["numberrowsrepeated"] = seguinte - numero
+                taboa.addElement(TableRow(**atributos))
+                numero = seguinte
+                continue
+            fila_odf = TableRow(**atributos)
+            celas = por_fila[numero]
+            columna = 0
+            for columna_cela in sorted(celas):
+                if columna_cela > columna:
+                    baleiras = columna_cela - columna
+                    fila_odf.addElement(TableCell(**({"numbercolumnsrepeated": baleiras} if baleiras > 1 else {})))
+                plan = celas[columna_cela]
+                clave = (n_folla, numero, columna_cela)
+                fila_odf.addElement(_cela_ods(plan, celas_texto.get(clave), comentarios.get(clave),
+                                              estilo_cela(plan.estilo, plan.tipo == "date" and clave not in celas_texto),
+                                              TableCell, CoveredTableCell, Annotation))
+                columna = columna_cela + 1
+            taboa.addElement(fila_odf)
+            numero += 1
+        if not por_fila:
+            taboa.addElement(TableRow())  # unha táboa sen filas non é válida
+        documento.spreadsheet.addElement(taboa)
+
+    if not contexto["follas"]:
+        taboa = Table(name="Folla1", stylename=estilos_folla[False])
+        taboa.addElement(TableColumn())
+        taboa.addElement(TableRow())
+        documento.spreadsheet.addElement(taboa)
+    taboas = documento.spreadsheet.getElementsByType(Table)
+    if all(t.getAttribute("stylename") == "ta2" for t in taboas):
+        taboas[0].setAttribute("stylename", estilos_folla[False])  # polo menos unha folla visible
+    documento.save(str(ruta_saida))
+
+
+def _elemento_propiedades_ods(local: str):
+    from odf.style import ParagraphProperties, TableCellProperties, TextProperties
+
+    return {"table-cell-properties": TableCellProperties, "text-properties": TextProperties,
+            "paragraph-properties": ParagraphProperties}[local]()
+
+
+def _cela_ods(plan: _CelaOds, texto, comentario, estilo, TableCell, CoveredTableCell, Annotation):
+    """A cela de saída. Un texto que cambiou (anonimizado) vai sempre coma
+    texto; un número sen cambios segue sendo número."""
+    atributos = {}
+    if estilo is not None:
+        atributos["stylename"] = estilo
+    if not plan.cuberta and plan.columnas > 1:
+        atributos["numbercolumnsspanned"] = plan.columnas
+    if not plan.cuberta and plan.filas > 1:
+        atributos["numberrowsspanned"] = plan.filas
+    if plan.formula:
+        atributos["formula"] = plan.formula
+    visible = None
+    if texto is not None and (plan.tipo == "string" or texto != plan.texto):
+        atributos["valuetype"] = "string"
+        visible = texto
+    elif plan.tipo in ("float", "percentage", "currency"):
+        atributos.update(valuetype=plan.tipo, value=plan.valor)
+        if plan.moeda:
+            atributos["currency"] = plan.moeda
+        visible = plan.texto
+    elif plan.tipo == "date":
+        atributos.update(valuetype="date", datevalue=plan.valor)
+        visible = plan.valor.split("T")[0]
+    elif plan.tipo == "time":
+        atributos.update(valuetype="time", timevalue=plan.valor)
+    elif plan.tipo == "boolean":
+        atributos.update(valuetype="boolean", booleanvalue=plan.valor)
+        visible = "TRUE" if plan.valor == "true" else "FALSE"
+    cela = (CoveredTableCell if plan.cuberta else TableCell)(**atributos)
+    if comentario:
+        anotacion = Annotation()
+        _engadir_texto_ods(anotacion, comentario)
+        cela.addElement(anotacion)
+    if visible:
+        _engadir_texto_ods(cela, visible)
+    return cela

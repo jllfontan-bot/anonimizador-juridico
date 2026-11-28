@@ -138,7 +138,7 @@
  "inicio.reversion": "Reversión controlada de identidad →",
  "inicio.reversion_nota": "Un código conocido → la identidad real.",
  "inicio.rexistro": "Carpeta del registro cifrado de correspondencias",
- "inicio.ruta": "Archivo O carpeta que quieres anonimizar (.txt, .md, .docx, .odt, .pdf, .csv, .xlsx o una imagen .jpg, .png, .tif…: todos menos .txt conservan el formato y la extensión originales; una carpeta entera procesa cada documento soportado que encuentre dentro)",
+ "inicio.ruta": "Archivo O carpeta que quieres anonimizar (.txt, .md, .docx, .odt, .pdf, .csv, .xlsx, .ods o una imagen .jpg, .png, .tif…: todos menos .txt conservan el formato y la extensión originales; una carpeta entera procesa cada documento soportado que encuentre dentro)",
  "inicio.ruta_exemplo": "/ruta/al/documento.pdf",
  "inicio.subtitulo": "Sustituye nombres, DNI y demás datos personales por códigos; las identidades reales quedan solo en tu registro cifrado.",
  "inicio.titulo_pestana": "Anonimizador — nuevo documento",
@@ -460,5 +460,6 @@
  "follas.aviso.macros": "Macros: borradas.",
  "follas.aviso.miniatura": "Miniatura del documento: borrada.",
  "follas.aviso.configuracion": "Configuración de impresión y de la vista (área de impresión, títulos, ajustes): borrada.",
- "conversor.folla_grande_anonimizada": "Una hoja tiene {n} filas (más de {max}): al anonimizar va entera en el .md, sin .csv aparte."
+ "conversor.folla_grande_anonimizada": "Una hoja tiene {n} filas (más de {max}): al anonimizar va entera en el .md, sin .csv aparte.",
+ "follas.aviso.formato_ods": "Formato de número de {n} celda(s) (y los estilos con nombre): no se copia; los números quedan con el formato general (las fechas, como fecha)."
 }

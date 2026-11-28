@@ -47,8 +47,8 @@ def main():
     )
 
     p_anon = sub.add_parser("anonimizar", help="Anonimiza un documento")
-    p_anon.add_argument("entrada", help="Ficheiro de entrada (.pdf, .docx, .odt, .csv, .xlsx, .txt, .md, imaxe ou .zip)")
-    p_anon.add_argument("--saida", default=None, help="Ficheiro de saida (por defecto, mesma extension ca entrada para .pdf/.docx/.odt/.csv/.xlsx/.md/imaxes/.zip -- conserva formato -- e .anonimizado.txt nos demais casos)")
+    p_anon.add_argument("entrada", help="Ficheiro de entrada (.pdf, .docx, .odt, .csv, .xlsx, .ods, .txt, .md, imaxe ou .zip)")
+    p_anon.add_argument("--saida", default=None, help="Ficheiro de saida (por defecto, mesma extension ca entrada para .pdf/.docx/.odt/.csv/.xlsx/.ods/.md/imaxes/.zip -- conserva formato -- e .anonimizado.txt nos demais casos)")
     p_anon.add_argument("--markdown", action="store_true", help="Garda tamén unha copia en Markdown do texto anonimizado (<saida>.md; dentro do zip, canda cada documento)")
     p_anon.add_argument("--informe", default=None, help="Ficheiro JSON co informe de revision")
     p_anon.add_argument("--rexistro", default="./datos_rexistro", help="Cartafol do rexistro de correspondencias cifrado")
