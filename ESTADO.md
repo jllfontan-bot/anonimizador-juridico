@@ -484,7 +484,7 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
    - Para outra versión (xa pasaba na publicada): en Windows, despois de anonimizar un PDF, o orixinal queda aberto polo programa ata que pasa o recolledor de lixo (ciclo de referencias co documento de PyMuPDF); e adaptar a Windows os tests que fallan.
    - [ ] Limpeza no portátil (co permiso do usuario): `C:\Users\Public\Documents\proba-envio-28-11` (2,3 GB, cunha unión en `repo\src`) e os cartafoles `tmp*` do 28/11 en `%TEMP%` (comprobar antes que son das probas).
    - Se algo falla: corrixir, novo commit, subir a rama e volver lanzar o workflow.
-4 bis. [ ] Só se as probas van ben (co **si** do usuario): etiquetar **o commit co que se montaron os paquetes probados** (`15fe78f`) (`git tag msix-v1.2.0 <commit>`, `git tag msix-conversor-v1.3.0 <commit>`, `git push origin msix-v1.2.0 msix-conversor-v1.3.0`). As etiquetas volven lanzar o workflow: a Store súbense os paquetes **probados**, non os desa segunda montaxe.
+4 bis. [x] (Co **si** do usuario, 28/11) `msix-v1.2.0` e `msix-conversor-v1.3.0` postas en `15fe78f` e subidas; `main` sen cambios. Á Store súbense os paquetes **probados** (execucións `46161473326` e `46161475682`, dispoñibles ata o 12/12), non os da montaxe que lanzaron as etiquetas (`46169787517` e `46169787528`).
 5. [ ] Partner Center, en cada aplicación (Anonimizador `9PK1J429MNN5`, Reductor `9NMM4DRL6FCC`): crear a actualización, subir o `.msix` novo, quitar o vello do borrador e pegar en **es-ES** e **gl-ES** (liñas a 28/11; sen o título en negra):
 
    | Campo | `ficha-store.md` es / gl | `ficha-store-conversor.md` es / gl |
