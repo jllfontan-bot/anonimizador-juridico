@@ -469,19 +469,17 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 
 ### Pasos do envío
 1. [x] (Claude, local) Versións subidas, corrección fusionada, batería completa e commit. O paquete levará tamén o posterior ás etiquetas do 16/11 que xa está en `main` (aviso de dous rexistros, `de262bb`).
-2. [ ] (Co **si** do usuario no chat) Subir a rama e as etiquetas sobre o commit final, **sen tocar `main`**:
-   - `git push origin <rama-final>`
-   - `git tag msix-v1.2.0 <commit-final>` e `git tag msix-conversor-v1.3.0 <commit-final>`
-   - `git push origin msix-v1.2.0 msix-conversor-v1.3.0`
-3. [ ] GitHub › Actions › «Paquete MSIX (Microsoft Store)»: agardar as dúas execucións en verde e baixar os artefactos (14 días; as copias de proba, 3 días):
+2. [x] (Co **si** do usuario, 28/11) Probar antes de etiquetar: subir **só a rama** (sen etiquetas nin `main`) e lanzar á man o workflow «Paquete MSIX (Microsoft Store)» dende `claude/envio-partner-center-91ddbe`, unha vez con `app=anonimizador` e outra con `app=conversor`.
+3. [ ] GitHub › Actions: agardar as dúas execucións en verde e baixar os artefactos (14 días; as copias de proba, **só 3 días**):
    - `paquete-msix-store-anonimizador` → `Anonimizador-juridico-1.2.0.0-x64.msix`
    - `paquete-msix-store-conversor` → `Conversor-archivos-IA-1.3.0.0-x64.msix`
    - `paquete-msix-proba-asinado-anonimizador` e `-conversor` (só para probar).
-4. [ ] (Recomendado: as follas non se probaron en Windows) Instalar as copias de proba e, con datos inventados:
+4. [ ] Instalar as copias de proba e, con datos inventados (quedan no rexistro cifrado dese equipo):
    - Anonimizador: `.xlsx`, `.ods` e `.csv`, soltos, nun cartafol e nun `.zip`; abrir as saídas; ver os avisos e a copia `.md`.
-   - Reductor: os mesmos anonimizando; folla agochada no `.md` xa anonimizada; folla de máis de 500 filas sen `.csv` á parte.
-   - Os dous: un `.docx` con nota ao pé e cadro de texto; abrir a saída en **Word** (a corrección só se comprobou en LibreOffice).
-   - Se algo falla: corrixir, novo commit e volver etiquetar (mover unha etiqueta xa subida, só con permiso).
+   - Reductor: os mesmos anonimizando; folla agochada no `.md` xa anonimizada e avisos co texto propio; folla de máis de 500 filas sen `.csv` á parte.
+   - Os dous: un `.docx` con nota ao pé e cadro de texto; abrir a saída do Anonimizador en **Word** (a corrección só se comprobou en LibreOffice) e revisar o `.md` do Reductor.
+   - Se algo falla: corrixir, novo commit, subir a rama e volver lanzar o workflow.
+4 bis. [ ] Só se as probas van ben (co **si** do usuario): etiquetar **o commit co que se montaron os paquetes probados** (`git tag msix-v1.2.0 <commit>`, `git tag msix-conversor-v1.3.0 <commit>`, `git push origin msix-v1.2.0 msix-conversor-v1.3.0`). As etiquetas volven lanzar o workflow: a Store súbense os paquetes **probados**, non os desa segunda montaxe.
 5. [ ] Partner Center, en cada aplicación (Anonimizador `9PK1J429MNN5`, Reductor `9NMM4DRL6FCC`): crear a actualización, subir o `.msix` novo, quitar o vello do borrador e pegar en **es-ES** e **gl-ES** (liñas a 28/11; sen o título en negra):
 
    | Campo | `ficha-store.md` es / gl | `ficha-store-conversor.md` es / gl |
