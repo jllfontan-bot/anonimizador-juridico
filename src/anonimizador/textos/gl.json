@@ -460,6 +460,5 @@
  "follas.aviso.macros": "Macros: borradas.",
  "follas.aviso.miniatura": "Miniatura do documento: borrada.",
  "follas.aviso.configuracion": "Configuración de impresión e da vista (área de impresión, títulos, axustes): borrada.",
- "conversor.folla_grande_anonimizada": "Unha folla ten {n} filas (máis de {max}): anonimizando vai enteira no .md, sen .csv á parte.",
- "follas.aviso.formato_ods": "Formato de número de {n} cela(s) (e os estilos con nome): non se copia; os números quedan co formato xeral (as datas, coma data)."
+ "conversor.folla_grande_anonimizada": "Unha folla ten {n} filas (máis de {max}): anonimizando vai enteira no .md, sen .csv á parte."
 }

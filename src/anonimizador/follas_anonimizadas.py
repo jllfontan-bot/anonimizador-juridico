@@ -128,7 +128,7 @@ class _Avisos:
         "agochado", "metadatos", "comentarios_autor", "comentarios_fios", "anotacions_autor", "nomes_definidos",
         "graficos", "imaxes", "formas", "obxectos", "ligazons", "ligazons_externas", "formulas_valor",
         "formulas_baleiras", "formato_numerico", "validacions", "formato_condicional", "filtros",
-        "cabeceiras_pes", "proteccion", "cambios", "macros", "miniatura", "configuracion", "formato_ods",
+        "cabeceiras_pes", "proteccion", "cambios", "macros", "miniatura", "configuracion",
     )
 
     def __init__(self):
@@ -747,19 +747,127 @@ def _anotacion_ods(cela):
     return None
 
 
+# Formatos de número do .ods (`number:*-style`): cópiase cada elemento e
+# atributo coñecido (nunca o nome orixinal do estilo) se o texto literal do
+# formato (`number:text`, o símbolo da moeda) non ten máis de tres letras
+# (coma `_formato_numerico_seguro` no .xlsx: "€", "%", "kg", "EUR" quedan;
+# `0" Ana Pena"` non). Un formato que non o cumpre non se copia: a cela
+# queda co formato xeral (cun aviso).
+_ESTILOS_NUMERO_ODS = ("number-style", "currency-style", "percentage-style", "date-style", "time-style",
+                       "boolean-style", "text-style")
+_ATRIBUTOS_NUMERO_ODS = {
+    "number": ("decimal-places", "min-decimal-places", "min-integer-digits", "grouping", "decimal-replacement",
+               "display-factor"),
+    "scientific-number": ("decimal-places", "min-integer-digits", "min-exponent-digits", "grouping"),
+    "fraction": ("min-integer-digits", "min-numerator-digits", "min-denominator-digits", "denominator-value",
+                 "grouping"),
+    "currency-symbol": ("language", "country"),
+    "text": (), "text-content": (), "boolean": (),
+    **{parte: ("style", "textual", "possessive-form", "decimal-places", "calendar")
+       for parte in ("day", "month", "year", "era", "day-of-week", "week-of-year", "quarter", "hours", "minutes",
+                     "seconds", "am-pm")},
+}
+_ATRIBUTOS_ESTILO_NUMERO_ODS = ("automatic-order", "format-source", "truncate-on-overflow", "language", "country")
+_CONDICION_MAPA_ODS = re.compile(r"value\(\)\s*(?:<=|>=|!=|<|>|=)\s*-?\d+(?:\.\d+)?")
+_MAX_LETRAS_FORMATO = 3
+_ESCAPE_NOME_ODS = re.compile(r"_([0-9A-Fa-f]{2,4})_")
+
+
+def _nome_estilo_ods(nome):
+    """Nome dun estilo sen os escapes de ODF ("Heading_20_1" -> "Heading 1"): un
+    `parent-style-name` pode vir escapado ou non."""
+    return _ESCAPE_NOME_ODS.sub(lambda m: chr(int(m.group(1), 16)), nome) if nome else nome
+
+
+def _formato_numero_ods(estilo) -> "tuple | None":
+    """(elemento, atributos, fillos, mapas) dun estilo de número, só co
+    permitido; None se o seu texto literal leva máis de tres letras."""
+    from odf.element import Element
+
+    ns = _ns_ods()
+    atributos = [(ns.NUMBERNS, a, v) for a in _ATRIBUTOS_ESTILO_NUMERO_ODS
+                 if (v := estilo.getAttrNS(ns.NUMBERNS, a)) and _VALOR_ESTILO_SEGURO.fullmatch(v)]
+    fillos, mapas, literal = [], [], ""
+    for fillo in estilo.childNodes:
+        if not isinstance(fillo, Element):
+            continue
+        espazo, local = fillo.qname
+        if espazo == ns.NUMBERNS and local in _ATRIBUTOS_NUMERO_ODS:
+            atributos_fillo = [(ns.NUMBERNS, a, v) for a in _ATRIBUTOS_NUMERO_ODS[local]
+                               if (v := fillo.getAttrNS(ns.NUMBERNS, a)) and _VALOR_ESTILO_SEGURO.fullmatch(v)]
+            texto = str(fillo) if local in ("text", "currency-symbol") else None
+            literal += (texto or "") + (fillo.getAttrNS(ns.NUMBERNS, "decimal-replacement") or "")
+            if texto is not None and len(texto) > 20:
+                return None
+            fillos.append((ns.NUMBERNS, local, atributos_fillo, texto))
+        elif (espazo, local) == (ns.STYLENS, "text-properties"):
+            cor = fillo.getAttrNS(ns.FONS, "color")
+            if cor and _VALOR_ESTILO_SEGURO.fullmatch(cor):
+                fillos.append((ns.STYLENS, local, [(ns.FONS, "color", cor)], None))
+        elif (espazo, local) == (ns.STYLENS, "map"):
+            condicion = fillo.getAttrNS(ns.STYLENS, "condition") or ""
+            destino = fillo.getAttrNS(ns.STYLENS, "apply-style-name")
+            if _CONDICION_MAPA_ODS.fullmatch(condicion) and destino:
+                mapas.append((condicion, _nome_estilo_ods(destino)))
+    if sum(c.isalpha() for c in literal) > _MAX_LETRAS_FORMATO:
+        return None
+    return estilo.qname[1], atributos, fillos, mapas
+
+
+def _propiedades_cela_ods(estilo, permitidos: dict) -> dict:
+    """{elemento: {(ns, atributo): valor}} dun estilo de cela, só co permitido."""
+    from odf.element import Element
+
+    propiedades = {}
+    for fillo in estilo.childNodes:
+        if isinstance(fillo, Element) and fillo.qname[1] in permitidos:
+            valores = {clave: valor for clave in permitidos[fillo.qname[1]]
+                       if (valor := fillo.getAttrNS(*clave)) and _VALOR_ESTILO_SEGURO.fullmatch(valor)}
+            if valores:
+                propiedades.setdefault(fillo.qname[1], {}).update(valores)
+    return propiedades
+
+
 def _estilos_ods(documento) -> tuple:
-    """(estilos de cela seguros: nome -> {elemento: {(ns, atributo): valor}},
-    anchos de columna: nome -> ancho, altos de fila: nome -> alto, estilos de
-    folla agochada, estilos con formato de número ou estilo pai)."""
+    """(estilos de cela: nome -> {"props": {elemento: {(ns, atributo): valor}},
+    "numero": nome do formato de número}, formatos de número: nome ->
+    `_formato_numero_ods` ou None, anchos de columna: nome -> ancho, altos de
+    fila: nome -> alto, estilos de folla agochada).
+
+    Os estilos con nome (`styles.xml`) apláñanse no estilo de cada cela: as
+    súas propiedades permitidas e o seu formato de número, sen o nome (pode
+    ser calquera texto)."""
     from odf.element import Element
 
     ns = _ns_ods()
     permitidos = _atributos_estilo_ods()
-    celas, anchos, altos, agochadas, con_formato = {}, {}, {}, set(), set()
-    for estilo in documento.automaticstyles.childNodes:
-        if not isinstance(estilo, Element) or estilo.qname != (ns.STYLENS, "style"):
-            continue
-        nome = estilo.getAttrNS(ns.STYLENS, "name")
+    contedores = [c for c in (documento.automaticstyles, documento.styles) if c is not None]
+    todos = [e for c in contedores for e in c.childNodes if isinstance(e, Element)]
+    numeros = {_nome_estilo_ods(e.getAttrNS(ns.STYLENS, "name")): e for e in todos
+               if e.qname[0] == ns.NUMBERNS and e.qname[1] in _ESTILOS_NUMERO_ODS}
+    con_nome = {_nome_estilo_ods(e.getAttrNS(ns.STYLENS, "name")): e for e in documento.styles.childNodes
+                if isinstance(e, Element) and e.qname == (ns.STYLENS, "style")
+                and e.getAttrNS(ns.STYLENS, "family") == "table-cell"}
+    automaticos = {_nome_estilo_ods(e.getAttrNS(ns.STYLENS, "name")): e for e in documento.automaticstyles.childNodes
+                   if isinstance(e, Element) and e.qname == (ns.STYLENS, "style")}
+
+    def cela(nome, vistos=()):
+        nome = _nome_estilo_ods(nome)
+        estilo = automaticos.get(nome) if nome in automaticos else con_nome.get(nome)
+        if estilo is None or estilo.getAttrNS(ns.STYLENS, "family") != "table-cell" or nome in vistos:
+            return {"props": {}, "numero": None}
+        pai = cela(estilo.getAttrNS(ns.STYLENS, "parent-style-name"), (*vistos, nome))
+        props = {local: dict(valores) for local, valores in pai["props"].items()}
+        for local, valores in _propiedades_cela_ods(estilo, permitidos).items():
+            props.setdefault(local, {}).update(valores)
+        numero = _nome_estilo_ods(estilo.getAttrNS(ns.STYLENS, "data-style-name")) or pai["numero"]
+        return {"props": props, "numero": numero if numero in numeros else None}
+
+    celas = {nome: cela(nome) for nome in (*automaticos, *con_nome)
+             if (automaticos.get(nome) if nome in automaticos else con_nome[nome]).getAttrNS(
+                 ns.STYLENS, "family") == "table-cell"}
+    anchos, altos, agochadas = {}, {}, set()
+    for nome, estilo in automaticos.items():
         familia = estilo.getAttrNS(ns.STYLENS, "family")
         for propiedades in estilo.childNodes:
             if not isinstance(propiedades, Element):
@@ -776,18 +884,8 @@ def _estilos_ods(documento) -> tuple:
                 alto = propiedades.getAttrNS(ns.STYLENS, "row-height")
                 if alto and _VALOR_ESTILO_SEGURO.fullmatch(alto):
                     altos[nome] = alto
-            elif familia == "table-cell" and local in permitidos:
-                valores = {}
-                for clave in permitidos[local]:
-                    valor = propiedades.getAttrNS(*clave)
-                    if valor and _VALOR_ESTILO_SEGURO.fullmatch(valor):
-                        valores[clave] = valor
-                if valores:
-                    celas.setdefault(nome, {})[local] = valores
-        if familia == "table-cell" and (estilo.getAttrNS(ns.STYLENS, "data-style-name")
-                                        or estilo.getAttrNS(ns.STYLENS, "parent-style-name") not in (None, "", "Default")):
-            con_formato.add(nome)
-    return celas, anchos, altos, agochadas, con_formato
+    formatos = {nome: _formato_numero_ods(estilo) for nome, estilo in numeros.items()}
+    return celas, formatos, anchos, altos, agochadas
 
 
 def _texto_sen_campos_ods(no) -> str:
@@ -933,16 +1031,16 @@ def _cargar_ods(ruta: str) -> tuple:
     documento = load(ruta)
     avisos = _Avisos()
     _avisos_do_documento_ods(ruta, documento, avisos)
-    estilos, anchos, altos, estilos_agochados, con_formato = _estilos_ods(documento)
+    estilos, formatos, anchos, altos, estilos_agochados = _estilos_ods(documento)
     construtor = _Texto()
     follas = []  # por folla: {"agochada", "columnas": [(n, ancho, oculta)], "filas": {fila: (alto, oculta)}, "celas": {(fila, col): _CelaOds}}
     usados_estilos: set = set()
-    formato_perdido = 0
+    formatos_perdidos = 0
     taboas = [t for t in documento.spreadsheet.childNodes if getattr(t, "qname", None) == (ns.TABLENS, "table")]
     for n_folla, taboa in enumerate(taboas):
         nome = taboa.getAttrNS(ns.TABLENS, "name") or ""
         construtor.liña([(_sen_retornos(nome), "titulo", n_folla, 0, 0, nome)])
-        folla = {"agochada": taboa.getAttrNS(ns.TABLENS, "style-name") in estilos_agochados,
+        folla = {"agochada": _nome_estilo_ods(taboa.getAttrNS(ns.TABLENS, "style-name")) in estilos_agochados,
                  "columnas": [], "filas": {}, "celas": {}}
         follas.append(folla)
         agochado = folla["agochada"]
@@ -952,14 +1050,14 @@ def _cargar_ods(ruta: str) -> tuple:
             if veces <= 0:
                 break
             oculta = columna.getAttrNS(ns.TABLENS, "visibility") in ("collapse", "filter")
-            folla["columnas"].append((veces, anchos.get(columna.getAttrNS(ns.TABLENS, "style-name")), oculta))
+            folla["columnas"].append((veces, anchos.get(_nome_estilo_ods(columna.getAttrNS(ns.TABLENS, "style-name"))), oculta))
             posicion += veces
         comentarios, filas_pezas = [], {}
         numero_fila = 0
         for fila in _elementos(taboa, "table-row"):
             repeticions = _repeticions(fila, "number-rows-repeated")
             oculta = fila.getAttrNS(ns.TABLENS, "visibility") in ("collapse", "filter")
-            alto = altos.get(fila.getAttrNS(ns.TABLENS, "style-name"))
+            alto = altos.get(_nome_estilo_ods(fila.getAttrNS(ns.TABLENS, "style-name")))
             celas_fila, columna = [], 0
             for cela in fila.childNodes:
                 if getattr(cela, "qname", None) not in ((ns.TABLENS, "table-cell"), (ns.TABLENS, "covered-table-cell")):
@@ -968,7 +1066,7 @@ def _cargar_ods(ruta: str) -> tuple:
                 plan = _plan_da_cela_ods(cela, avisos)
                 anotacion = _anotacion_ods(cela)
                 texto_comentario = "\n".join(_paragrafos_cela_ods(anotacion)) if anotacion is not None else ""
-                estilo = cela.getAttrNS(ns.TABLENS, "style-name")
+                estilo = _nome_estilo_ods(cela.getAttrNS(ns.TABLENS, "style-name"))
                 expansion_columnas = _repeticions(cela, "number-columns-spanned")
                 expansion_filas = _repeticions(cela, "number-rows-spanned")
                 expandida = expansion_columnas > 1 or expansion_filas > 1
@@ -977,8 +1075,9 @@ def _cargar_ods(ruta: str) -> tuple:
                 if plan is not None:
                     if veces > _MAX_REPETICIONS_ODS or columna + veces > _MAX_COLUMNAS_ODS:
                         raise ValueError("folla .ods con demasiadas celas repetidas")
-                    if estilo in con_formato and plan.tipo not in ("string", "date"):
-                        formato_perdido += veces
+                    numero = estilos.get(estilo, {}).get("numero")
+                    if numero and formatos.get(numero) is None and plan.tipo != "string":
+                        formatos_perdidos += veces  # formato con texto literal: pasa a xeral
                     plan.cuberta = cela.qname[1] == "covered-table-cell"
                     plan.columnas = min(expansion_columnas, 1024)
                     plan.filas = min(expansion_filas, 65536)
@@ -1018,9 +1117,18 @@ def _cargar_ods(ruta: str) -> tuple:
             construtor.liña(filas_pezas[fila])
         for comentario in comentarios:
             construtor.liña([comentario])
-    avisos.contar("formato_ods", formato_perdido)
+    avisos.contar("formato_numerico", formatos_perdidos)
+    usados_formatos: set = set()
+    pendentes = [estilos[n]["numero"] for n in usados_estilos if estilos[n]["numero"]]
+    while pendentes:  # tamén os formatos aos que levan os mapas (negativos en vermello...)
+        nome = pendentes.pop()
+        if nome in usados_formatos or formatos.get(nome) is None:
+            continue
+        usados_formatos.add(nome)
+        pendentes.extend(destino for _, destino in formatos[nome][3])
     return _contexto("ods", construtor, follas=follas, avisos=avisos.lista(),
-                     estilos={n: e for n, e in estilos.items() if n in usados_estilos})
+                     estilos={n: e for n, e in estilos.items() if n in usados_estilos},
+                     formatos={n: formatos[n] for n in usados_formatos})
 
 
 def _columnas_ocultas(folla: dict):
@@ -1045,6 +1153,7 @@ def _engadir_texto_ods(elemento, texto: str) -> None:
 
 
 def _gardar_ods(contexto: dict, textos: list, ruta_saida: str) -> None:
+    from odf.element import Element
     from odf.number import DateStyle, Day, Month, Text as TextoNumero, Year
     from odf.office import Annotation
     from odf.opendocument import OpenDocumentSpreadsheet
@@ -1096,19 +1205,53 @@ def _gardar_ods(contexto: dict, textos: list, ruta_saida: str) -> None:
             return estilo
         return estilo_xerado(("ro", alto), crear)
 
+    formatos_xerados: dict = {}
+
+    def formato_xerado(nome_orixinal):
+        """Nome (xerado: N1, N2...) do formato de número copiado, ou None."""
+        if nome_orixinal in formatos_xerados:
+            return formatos_xerados[nome_orixinal]
+        especificacion = contexto.get("formatos", {}).get(nome_orixinal)
+        if especificacion is None:
+            return None
+        nome = f"N{len(formatos_xerados) + 1}"
+        formatos_xerados[nome_orixinal] = nome  # antes dos mapas: un mapa circular non volve aquí
+        local, atributos, fillos, mapas = especificacion
+        ns = _ns_ods()
+        elemento = Element(qname=(ns.NUMBERNS, local), check_grammar=False,
+                           qattributes={(ns.STYLENS, "name"): nome, **{(e, a): v for e, a, v in atributos}})
+        for espazo, local_fillo, atributos_fillo, texto in fillos:
+            elemento.addElement(Element(qname=(espazo, local_fillo), check_grammar=False, text=texto or None,
+                                        qattributes={(e, a): v for e, a, v in atributos_fillo}))
+        for condicion, destino in mapas:
+            nome_destino = formato_xerado(destino)
+            if nome_destino:
+                elemento.addElement(Element(qname=(ns.STYLENS, "map"), check_grammar=False, qattributes={
+                    (ns.STYLENS, "condition"): condicion, (ns.STYLENS, "apply-style-name"): nome_destino}))
+        # En office:styles: odfpy non garda un estilo automático que só se usa
+        # desde un mapa (o dos negativos), e quedaría o mapa sen destino.
+        documento.styles.addElement(elemento)
+        return nome
+
     def estilo_cela(nome_orixinal, data: bool):
-        if nome_orixinal is None and not data:
+        orixinal = contexto["estilos"].get(nome_orixinal) or {"props": {}, "numero": None}
+        numero = formato_xerado(orixinal["numero"]) if orixinal["numero"] else None
+        if numero is None and data:
+            numero = "N_data"  # unha data sempre coma data
+        if not orixinal["props"] and numero is None:
             return None
 
         def crear(nome):
-            estilo = Style(name=nome, family="table-cell", **({"datastylename": estilo_data} if data else {}))
-            for local, valores in contexto["estilos"].get(nome_orixinal, {}).items():
+            estilo = Style(name=nome, family="table-cell")
+            if numero:
+                estilo.setAttrNS(_ns_ods().STYLENS, "data-style-name", numero)
+            for local, valores in orixinal["props"].items():
                 propiedades = _elemento_propiedades_ods(local)
                 for (espazo, atributo), valor in valores.items():
                     propiedades.setAttrNS(espazo, atributo, valor)
                 estilo.addElement(propiedades)
             return estilo
-        return estilo_xerado(("ce", nome_orixinal, data), crear)
+        return estilo_xerado(("ce", nome_orixinal, numero), crear)
 
     usados: set = set()
     for n_folla, folla in enumerate(contexto["follas"]):

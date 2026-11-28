@@ -360,5 +360,119 @@ class TestOdsReductor(_Base):
         self.assertTrue(resultado.avisos["clientes.ods"])
 
 
+def _ods_con_formatos(ruta: Path) -> None:
+    """Formatos de número (millares, moeda, porcentaxe, data, negativos en
+    vermello) e un estilo con nome; un formato leva un nome no texto literal."""
+    from odf.number import (
+        CurrencyStyle, CurrencySymbol, DateStyle, Day, Month, Number, NumberStyle, PercentageStyle,
+        Text as TextoNumero, Year,
+    )
+    from odf.style import Map
+
+    documento = OpenDocumentSpreadsheet()
+    estilos = documento.automaticstyles
+
+    def numero_estilo(nome, partes, clase=NumberStyle, **atributos):
+        estilo = clase(name=nome, **atributos)
+        for parte in partes:
+            estilo.addElement(parte)
+        estilos.addElement(estilo)
+        return estilo
+
+    numero_estilo("N_millares", [Number(decimalplaces=2, minintegerdigits=1, grouping="true")])
+    negativo = CurrencyStyle(name="N_euro_neg")  # en styles.xml: odfpy non garda un automático só referido por un mapa
+    for parte in (TextProperties(color="#ff0000"), TextoNumero(text="-"),
+                  Number(decimalplaces=2, minintegerdigits=1, grouping="true"), TextoNumero(text=" "),
+                  CurrencySymbol(text="€")):
+        negativo.addElement(parte)
+    documento.styles.addElement(negativo)
+    euro = numero_estilo("N_euro", [Number(decimalplaces=2, minintegerdigits=1, grouping="true"),
+                                    TextoNumero(text=" "), CurrencySymbol(text="€")], CurrencyStyle)
+    euro.addElement(Map(condition="value()<0", applystylename="N_euro_neg"))
+    numero_estilo("N_pct", [Number(decimalplaces=1, minintegerdigits=1), TextoNumero(text="%")], PercentageStyle)
+    numero_estilo("N_data_es", [Day(style="long"), TextoNumero(text="/"), Month(style="long"),
+                                TextoNumero(text="/"), Year(style="long")], DateStyle)
+    numero_estilo("N_nome", [Number(decimalplaces=0, minintegerdigits=1), TextoNumero(text=f" {ANTIA}")])
+    destacado = Style(name="Destacado Bufete Doval", family="table-cell")  # estilo con nome (styles.xml)
+    destacado.addElement(TextProperties(fontweight="bold"))
+    documento.styles.addElement(destacado)
+    for nome, numero in (("ce_millares", "N_millares"), ("ce_euro", "N_euro"), ("ce_pct", "N_pct"),
+                         ("ce_data", "N_data_es"), ("ce_nome", "N_nome")):
+        estilos.addElement(Style(name=nome, family="table-cell", parentstylename="Default", datastylename=numero))
+    estilos.addElement(Style(name="ce_destacado", family="table-cell",
+                             parentstylename="Destacado Bufete Doval", datastylename="N_euro"))
+
+    folla = Table(name="Contas")
+    folla.addElement(TableColumn(numbercolumnsrepeated=2))
+    for texto, atributos in (
+        ("1.234,50", dict(stylename="ce_millares", valuetype="float", value="1234.5")),
+        ("1.234,50 €", dict(stylename="ce_euro", valuetype="currency", currency="EUR", value="1234.5")),
+        ("-80,00 €", dict(stylename="ce_euro", valuetype="currency", currency="EUR", value="-80")),
+        ("12,5%", dict(stylename="ce_pct", valuetype="percentage", value="0.125")),
+        ("02/01/2026", dict(stylename="ce_data", valuetype="date", datevalue="2026-01-02")),
+        (f"7 {ANTIA}", dict(stylename="ce_nome", valuetype="float", value="7")),
+        ("99,00 €", dict(stylename="ce_destacado", valuetype="currency", currency="EUR", value="99")),
+    ):
+        fila = TableRow()
+        fila.addElement(_cela("Concepto", valuetype="string"))
+        fila.addElement(_cela(texto, **atributos))
+        folla.addElement(fila)
+    documento.spreadsheet.addElement(folla)
+    documento.save(str(ruta))
+
+
+class TestOdsFormatos(unittest.TestCase):
+    """Os formatos de número sen texto (millares, moeda, porcentaxe, datas,
+    negativos) consérvanse; un formato con texto literal de máis de tres
+    letras pasa a xeral; os estilos con nome cópianse aplanados, sen o nome."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.entrada = self.dir / "contas.ods"
+        _ods_con_formatos(self.entrada)
+        self.saida = self.dir / "contas.anonimizado.ods"
+        anonimizar_e_gardar(str(self.entrada), str(self.saida), RexistroCorrespondencias(str(self.dir / "r")))
+        with zipfile.ZipFile(self.saida) as zf:
+            self.contido = zf.read("content.xml").decode("utf-8") + zf.read("styles.xml").decode("utf-8")
+            self.estilos_xml = zf.read("styles.xml").decode("utf-8")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_sen_fugas(self):
+        paquete = _todo_o_paquete(self.saida).lower()
+        self.assertEqual([s for s in SENSIBLES if s.lower() in paquete], [])
+        self.assertNotIn("destacado", paquete)  # o nome do estilo non pasa
+
+    def test_formatos_conservados(self):
+        for anaco in ('number:grouping="true"', 'number:decimal-places="2"', "<number:currency-symbol>€</number:currency-symbol>",
+                      "<number:percentage-style", "<number:text>%</number:text>", 'style:condition="value()&lt;0"',
+                      'fo:color="#ff0000"', "<number:text>/</number:text>", 'fo:font-weight="bold"'):
+            self.assertIn(anaco, self.contido)
+
+    def test_cada_cela_co_seu_formato(self):
+        documento = cargar_odf(str(self.saida))
+        from odf.namespaces import STYLENS
+
+        estilos = {e.getAttrNS(STYLENS, "name"): e for e in documento.automaticstyles.childNodes
+                   if getattr(e, "qname", None) == (STYLENS, "style")}
+        numeros = {e.getAttrNS(STYLENS, "name"): e.qname[1]
+                   for e in [*documento.automaticstyles.childNodes, *documento.styles.childNodes]
+                   if getattr(e, "qname", (None, ""))[1].endswith("-style")}
+        tipos = []
+        for fila in documento.spreadsheet.getElementsByType(TableRow):
+            cela = fila.getElementsByType(TableCell)[1]
+            estilo = estilos.get(cela.getAttrNS(TABLENS, "style-name"))
+            datos = estilo.getAttrNS(STYLENS, "data-style-name") if estilo is not None else None
+            tipos.append(numeros.get(datos))
+        self.assertEqual(tipos, ["number-style", "currency-style", "currency-style", "percentage-style",
+                                 "date-style", None, "currency-style"])
+
+    def test_aviso_do_formato_con_texto(self):
+        _, contexto = follas_anonimizadas.cargar(str(self.entrada))
+        self.assertEqual(dict(contexto["avisos"]).get("formato_numerico"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

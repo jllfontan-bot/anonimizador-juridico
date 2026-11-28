@@ -99,8 +99,9 @@ enteira no `.md`, cun aviso. Sen anonimizar, segue este lector (`formatos.follas
 | Ligazóns (`text:a`) | Borradas: queda o texto, anonimizado |
 | Rexistro de cambios (`table:tracked-changes`) | Borrado (o contido anterior das celas non pasa) |
 | Nomes definidos, validacións, filtros (`database-ranges`), formato condicional | Borrados |
-| Cabeceiras e pés (`styles.xml`), estilos con nome, formatos de número | Non se copian (as datas levan un formato de data xerado) |
-| Estilo das celas | Só letra (grosor, cursiva, cor, tamaño, subliñado), fondo, bordos, axuste, aliñación: atributos coñecidos con valores curtos, nunca texto |
+| Cabeceiras e pés (`styles.xml`) | Non se copian |
+| Formatos de número (`number:*-style`: millares, decimais, moeda, porcentaxe, datas, horas, negativos en vermello con `style:map`) | Cópianse elemento a elemento (só os coñecidos), cun nome xerado (`N1`...), se o seu texto literal (`number:text`, símbolo da moeda) non ten máis de tres letras, coma no `.xlsx`; se non, a cela queda co formato xeral, cun aviso. Unha data sen formato copiable leva un formato de data xerado |
+| Estilo das celas e estilos con nome | Só letra (grosor, cursiva, cor, tamaño, subliñado), fondo, bordos, axuste, aliñación e o formato de número: atributos coñecidos con valores curtos, nunca texto. Os estilos con nome apláñanse no estilo de cada cela, sen o nome (que pode ser calquera texto) |
 | Fórmulas | Só quedan as de funcións, números e referencias da mesma folla (`[.A1]`); o resto, co valor gardado anonimizado; `CELL`/`INFO`, baleiras |
 | Números | Pasan polo NER coma texto (canónico); se se tapan, a cela queda co código, coma texto |
 | Protección, macros (`Basic/`, `Scripts/`) | Non se copian |
