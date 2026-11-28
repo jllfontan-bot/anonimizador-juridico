@@ -456,6 +456,7 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 - H6 b, feito: novidades escritas nas dúas fichas (es e gl). Versións **confirmadas polo usuario** (28/11): Anonimizador **1.2.0**, Reductor **1.3.0**, xa en `VERSION`, `conversor.VERSION` e os dous `.nsi`.
 - Fusionada `claude/fuga-notas-docx-a41547` (`a3db7ac`); as novidades dino. No Reductor 1.2.0 comprobouse que notas ao pé, cadros de texto e controis de contido non entraban no `.md` (sen fuga).
 - A separación do repositorio (Fase B) prepárase noutra sesión; este envío sae do repositorio actual. Sen push, merge a `main` nin etiquetas.
+- Batería completa sobre a fusión (28/11): 1384 tests OK (1 omitido), ~6 min. Lanzada sen `PYTHONPATH`, `test_aforro_ia` non se importa: os seus 60 tests pasáronse á parte con `PYTHONPATH=src`.
 
 ### Antes de montar (decide o usuario)
 1. [ ] Confirmar en Partner Center que os envíos do 16/11 están publicados.
