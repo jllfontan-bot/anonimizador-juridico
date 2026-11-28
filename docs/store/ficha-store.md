@@ -74,7 +74,10 @@ Desarrollado con la ayuda de Claude, la inteligencia artificial de Anthropic. El
 AGRADECIMIENTOS
 A José Manuel Piñeiro, por sus ideas, aportaciones y correcciones para llevar a buen término esta aplicación.
 
-**Novedades de esta versión (1.1.2):**
+**Novedades de esta versión (1.2.0):**
+Ahora anonimiza también hojas de cálculo (.xlsx, .ods, .csv) y las guarda en su formato, con sus hojas, celdas y la mayor parte del formato. Los gráficos, imágenes, enlaces, macros y metadatos no pasan, entre otras cosas, y algunas fórmulas se cambian por su valor: el programa avisa de lo principal que quita. También tapa el nombre de usuario en las rutas de archivo (C:\Users\…). Revisa siempre el resultado: ninguna detección automática lo encuentra todo.
+
+**Novedades de la versión 1.1.2:**
 Correcciones en la detección: ahora se tapan los nombres escritos con los apellidos primero y en mayúsculas («APELLIDO APELLIDO NOMBRE»), las direcciones abreviadas con «AV», «AVD», «CL» o «PZA» y los nombres seguidos del tipo de derecho en las tablas de titulares del Catastro. La copia en Markdown (.md) mejora: marca los títulos de los PDF, quita las cabeceras y pies repetidos y une las líneas cortadas. El explorador de archivos incorporado abre en las carpetas reales de Windows (Escritorio y Documentos), también cuando están en otro disco. Los archivos .zip que están dentro de una carpeta ya se abren y se anonimizan como los demás (antes se saltaban sin avisar), y la ventana también anonimiza un .zip indicado directamente: sale un .zip anonimizado con la misma estructura de carpetas. Lo que no se puede analizar, los .zip dentro de otro .zip y los .zip dañados o con contraseña no se incluyen y quedan listados en pantalla. Si anonimizaste una carpeta con archivos .zip con una versión anterior, esos .zip no se anonimizaron: vuelve a procesarlos. Revisa siempre el resultado: ninguna detección automática lo encuentra todo.
 
 **Novedades de la versión 1.1.1:**
@@ -158,7 +161,10 @@ Desenvolvido coa axuda de Claude, a intelixencia artificial de Anthropic. O prog
 AGRADECEMENTOS
 A José Manuel Piñeiro, polas súas ideas, achegas e correccións para levar a bo termo esta aplicación.
 
-**Novidades desta versión (1.1.2):**
+**Novidades desta versión (1.2.0):**
+Agora anonimiza tamén follas de cálculo (.xlsx, .ods, .csv) e gárdaas no seu formato, coas súas follas, celas e a maior parte do formato. Os gráficos, imaxes, ligazóns, macros e metadatos non pasan, entre outras cousas, e algunhas fórmulas cámbianse polo seu valor: o programa avisa do principal que quita. Tamén tapa o nome de usuario nas rutas de ficheiro (C:\Users\…). Revisa sempre o resultado: ningunha detección automática o atopa todo.
+
+**Novidades da versión 1.1.2:**
 Correccións na detección: agora tápanse os nomes escritos cos apelidos primeiro e en maiúsculas («APELIDO APELIDO NOME»), os enderezos abreviados con «AV», «AVD», «CL» ou «PZA» e os nomes seguidos do tipo de dereito nas táboas de titulares do Catastro. A copia en Markdown (.md) mellora: marca os títulos dos PDF, quita as cabeceiras e pés repetidos e une as liñas cortadas. O explorador de ficheiros incorporado abre nos cartafoles reais de Windows (Escritorio e Documentos), tamén cando están noutro disco. Os ficheiros .zip que están dentro dun cartafol xa se abren e se anonimizan coma os demais (antes saltábanse sen avisar), e a xanela tamén anonimiza un .zip indicado directamente: sae un .zip anonimizado coa mesma estrutura de cartafoles. O que non se pode analizar, os .zip dentro doutro .zip e os .zip danados ou con contrasinal non se inclúen e quedan listados na pantalla. Se anonimizaches un cartafol con ficheiros .zip cunha versión anterior, eses .zip non se anonimizaron: volve procesalos. Revisa sempre o resultado: ningunha detección automática o atopa todo.
 
 **Novidades da versión 1.1.1:**

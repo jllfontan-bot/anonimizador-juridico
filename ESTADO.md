@@ -408,3 +408,45 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 - Documentación: `ESCONDITES.md`, `docs/TECNICO.gl.md`, manuais do Reductor (táboa de formatos) e do Anonimizador (explorador, cartafoles, gardar, sección 11 con parágrafo novo sobre follas, `.zip`, figura do resultado) e características técnicas (gl/es), cos PDF rexenerados (`xerar_pdfs.py 01 03 10 01es 03es 10es`). `datos_exemplo.py`: a folla omitida pasa a ser `orzamento.numbers` (as `.xlsx` xa se anonimizan); a captura do resultado automático segue valendo (non nomea os omitidos). `img/explorador.png` e `img/es/explorador.png` rexeneradas con `capturar_pantallas.py` (Playwright xa está no `.venv` do repo principal e usa o Chrome instalado: `ANONIMIZADOR_PYTHON=<.venv>/bin/python <.venv>/bin/python docs/fonte/capturar_pantallas.py gl|es`, co cartafol por defecto `/tmp/Despacho` para que a ruta non leve o usuario); só se gardaron esas dúas (as demais saían iguais salvo píxeles) e rexeneráronse os PDF 03 e 03es.
 - Ao fusionar con `claude/fuga-notas-docx-a41547` (1.1.3): aquí só se tocou en `pipeline.py` `_ETIQUETA_REDACCION`, o `informe` (`avisos_formato`) e docstrings; en `lectura.py`, un comentario. Sen cambios nas funcións de `.docx`/`.odt`.
 - Sen subir `VERSION`, sen push nin etiquetas.
+
+## Próximo envío a Partner Center coas follas (preparado o 28/11/2026, rama `claude/envio-partner-center-91ddbe`)
+- H6 b, feito: novidades escritas nas dúas fichas (es e gl). Versións **propostas, pendentes de confirmación**: Anonimizador **1.2.0**, Reductor **1.3.0**. `VERSION` e `conversor.VERSION` sen subir (1.1.2 e 1.2.0). Sen push, merge a `main` nin etiquetas.
+
+### Antes de montar (decide o usuario)
+1. [ ] Confirmar en Partner Center que os envíos do 16/11 están publicados.
+2. [ ] Confirmar as versións. Se cambian, cambiar tamén a cabeceira das novidades nas dúas fichas e os nomes de etiquetas e paquetes de abaixo.
+3. [ ] **Fuga das notas ao pé dos `.docx`**: afecta á 1.1.2 e a corrección (`claude/fuga-notas-docx-a41547`, `a3db7ac`) **non está nesta rama**. Recomendado: fusionala antes de montar. Simulado o 28/11: só hai conflito en `ESTADO.md`. Despois, batería completa e engadir ás novidades do Anonimizador:
+   - es: «Corrección: en documentos .docx, el texto de las notas al pie y finales, los cuadros de texto y los controles de contenido podía quedar sin anonimizar. Ahora se lee y se anonimiza, y el programa avisa de los gráficos, SmartArt y objetos incrustados que no revisa. Si anonimizaste archivos .docx con una versión anterior, revísalos o anonimízalos de nuevo.»
+   - gl: «Corrección: en documentos .docx, o texto das notas ao pé e finais, os cadros de texto e os controis de contido podía quedar sen anonimizar. Agora lese e anonimízase, e o programa avisa dos gráficos, SmartArt e obxectos incrustados que non revisa. Se anonimizaches ficheiros .docx cunha versión anterior, revísaos ou anonimízaos de novo.»
+   - No Reductor, as notas e cadros pasan a entrar no `.md`: decidir se se di nas súas novidades.
+4. [ ] ⚖️ **H5**: o agochado dunha folla vai á vista no `.md`. ¿Abonda con informar, debe preguntar o programa ou marcar no `.md` o que estaba agochado? A ficha e as condicións do Anonimizador non o din (frase proposta, sen aplicar, na 4.3 da valoración).
+5. [ ] ⚖️ **Diferenza B**, cambio **[28/11]** (apartado 3 das condicións do Reductor): o texto aprobouno o usuario o 15/11, pero este cambio **sen revisión de avogado**. Decidir se se envía así.
+6. [ ] **H7** (opcional; se se corrixe, antes de etiquetar): avisos `follas.aviso.agochado` e `follas.aviso.filtros` confusos no Reductor, con test.
+
+### Pasos do envío
+1. [ ] (Claude, local) Subir `VERSION` e `conversor.VERSION` (co permiso do usuario), fusionar o decidido, batería completa en verde e commit. O paquete levará tamén o posterior ás etiquetas do 16/11 que xa está en `main` (aviso de dous rexistros, `de262bb`).
+2. [ ] (Co **si** do usuario no chat) Subir a rama e as etiquetas sobre o commit final, **sen tocar `main`**:
+   - `git push origin <rama-final>`
+   - `git tag msix-v1.2.0 <commit-final>` e `git tag msix-conversor-v1.3.0 <commit-final>`
+   - `git push origin msix-v1.2.0 msix-conversor-v1.3.0`
+3. [ ] GitHub › Actions › «Paquete MSIX (Microsoft Store)»: agardar as dúas execucións en verde e baixar os artefactos (14 días; as copias de proba, 3 días):
+   - `paquete-msix-store-anonimizador` → `Anonimizador-juridico-1.2.0.0-x64.msix`
+   - `paquete-msix-store-conversor` → `Conversor-archivos-IA-1.3.0.0-x64.msix`
+   - `paquete-msix-proba-asinado-anonimizador` e `-conversor` (só para probar).
+4. [ ] (Recomendado: as follas non se probaron en Windows) Instalar as copias de proba e, con datos inventados:
+   - Anonimizador: `.xlsx`, `.ods` e `.csv`, soltos, nun cartafol e nun `.zip`; abrir as saídas; ver os avisos e a copia `.md`.
+   - Reductor: os mesmos anonimizando; folla agochada no `.md` xa anonimizada; folla de máis de 500 filas sen `.csv` á parte.
+   - Se algo falla: corrixir, novo commit e volver etiquetar (mover unha etiqueta xa subida, só con permiso).
+5. [ ] Partner Center, en cada aplicación (Anonimizador `9PK1J429MNN5`, Reductor `9NMM4DRL6FCC`): crear a actualización, subir o `.msix` novo, quitar o vello do borrador e pegar en **es-ES** e **gl-ES** (liñas a 28/11; sen o título en negra):
+
+   | Campo | `ficha-store.md` es / gl | `ficha-store-conversor.md` es / gl |
+   |---|---|---|
+   | Descrición (cambiou; enteira, ata o final do texto) | 46-75 / 133-162 | 60-83 / 134-157 |
+   | Novidades desta versión (só o parágrafo novo) | 78 / 165 | 86 / 160 |
+   | Características (unha por caixa; cambia unha) | 93-110 (a 94) / 180-197 (a 181) | 92-107 (a 99) / 166-181 (a 173) |
+   | Palabras clave (comprobar) | 112 / 199 | 109 / 183 (o 16/11 as de es-ES estaban baleiras) |
+
+   Sen cambios: nome, descrición curta, prezo, propiedades e URL, clasificación por idade, termos de licenza, capturas e pés, xustificación de `runFullTrust` e notas de certificación. A captura «Acerca de» do Reductor amosa a versión 1.2.0 (rexenerala é opcional). O apartado «Antes de enviar» da ficha do Reductor está desfasado (fala da 1.1.0): non seguilo. Gardar **sen enviar**.
+6. [ ] **H6 a**, o mesmo día e xusto antes de premer «Enviar» (co **si** do usuario): levar a `main` o commit etiquetado (`git push origin <commit-final>:main`). Abrir en GitHub as condicións do Reductor e comprobar a data 28/11/2026 e o parágrafo das follas.
+7. [ ] (Usuario) Enviar os dous a certificación. Se un só se envía máis tarde, ter presente que `main` publica os textos dos dous á vez. Se a certificación rexeita un, corrixir e reenviar axiña.
+8. [ ] Despois: anotar aquí o envío e, ao publicarse, a data para Joinup.

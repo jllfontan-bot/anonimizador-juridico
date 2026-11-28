@@ -82,7 +82,10 @@ Interfaz en castellano o gallego. Software libre con doble licencia, a tu elecci
 
 Desarrollado con la ayuda de Claude, la inteligencia artificial de Anthropic. El programa no está afiliado a Anthropic. Claude y Anthropic son marcas de Anthropic, PBC.
 
-**Novedades de esta versión (1.2.0):**
+**Novedades de esta versión (1.3.0):**
+Las hojas de cálculo (.xlsx, .ods, .csv) ahora también se convierten anonimizando, celda a celda. Sus hojas, filas y columnas ocultas van entonces al .md, anonimizadas, y el programa avisa de lo principal que no pasa al .md (gráficos, imágenes, enlaces…). Al anonimizar, una hoja grande va entera al .md, sin .csv aparte. En el modo anonimizado también se tapa el nombre de usuario en las rutas de archivo (C:\Users\…). Revisa siempre el resultado: ninguna detección automática lo encuentra todo.
+
+**Novedades de la versión 1.2.0:**
 Un .zip dentro de una carpeta también se convierte (solo ese nivel, hasta 2 GiB descomprimidos por conversión), y sus .md quedan en una carpeta «<nombre>-md» a su lado. En modo anonimizado automático la conversión ya no se detiene: al final verás los documentos con posibles fugas y podrás revisarlos uno a uno con el botón «Revisar». Correcciones en la detección de datos personales (por ejemplo, en las tablas de titulares del Catastro).
 
 **Características del producto** (hasta 20, una por línea):
@@ -153,7 +156,10 @@ Interface en castelán ou galego. Software libre con dobre licenza, á túa esco
 
 Desenvolvido coa axuda de Claude, a intelixencia artificial de Anthropic. O programa non está afiliado a Anthropic. Claude e Anthropic son marcas de Anthropic, PBC.
 
-**Novidades desta versión (1.2.0):**
+**Novidades desta versión (1.3.0):**
+As follas de cálculo (.xlsx, .ods, .csv) agora tamén se converten anonimizando, cela a cela. As súas follas, filas e columnas agochadas van entón ao .md, anonimizadas, e o programa avisa do principal que non pasa ao .md (gráficos, imaxes, ligazóns…). Ao anonimizar, unha folla grande vai enteira ao .md, sen .csv á parte. No modo anonimizado tamén se tapa o nome de usuario nas rutas de ficheiro (C:\Users\…). Revisa sempre o resultado: ningunha detección automática o atopa todo.
+
+**Novidades da versión 1.2.0:**
 Un .zip dentro dun cartafol tamén se converte (só ese nivel, ata 2 GiB descomprimidos por conversión), e os seus .md quedan nun cartafol «<nome>-md» ao seu carón. En modo anonimizado automático a conversión xa non se detén: ao final verás os documentos con posibles fugas e poderás revisalos un a un co botón «Revisar». Correccións na detección de datos persoais (por exemplo, nas táboas de titulares do Catastro).
 
 **Características do produto** (ata 20, unha por liña):
