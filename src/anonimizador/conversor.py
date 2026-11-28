@@ -38,7 +38,11 @@ Puntos de enganche (as ramas que os enchen intégranse ao fusionar):
   que van a `Resultado.avisos`). Énchese cos de `formatos/` (fase 4). Só se
   usan SEN anonimizar: un formato novo non se converte anonimizando ata ter
   as súas probas de fugas (estudo, punto 6; `formatos/ESCONDITES.md`); ata
-  entón queda omitido con motivo `sen_proba_de_fugas`.
+  entón (`formatos.EXTENSIONS_SO_SEN_ANONIMIZAR`) queda omitido con motivo
+  `sen_proba_de_fugas`. As follas de cálculo (`follas_anonimizadas.FORMATOS`)
+  xa as teñen: anonimizando lense cela a cela con `follas_anonimizadas` (non
+  co seu lector), o .md sae de `follas_anonimizadas.markdown` e o `.csv` á
+  parte das follas grandes non se escribe (a táboa vai enteira, cun aviso).
 Aforro para IA (`aforro_ia`, fase 3, dentro de `markdown_ia.xerar`), por
 defecto: cabeceiras e pés repetidos unha vez, liñas partidas unidas e
 espazos de sobra fóra, en cada documento (`aforro=False` para non tocalo). Con `caracteres_por_parte`, un
@@ -88,7 +92,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable
 
-from . import aforro_ia, etapas, formatos, idioma, lectura, markdown_ia, pdf_estrutura
+from . import aforro_ia, etapas, follas_anonimizadas, formatos, idioma, lectura, markdown_ia, pdf_estrutura
 from .temporales import DirectorioTemporal
 from .arranque_windows import NOME_CARTAFOL, cartafol_documentos
 
@@ -195,7 +199,7 @@ def _motivo_omision(nome: str, anonimizar: bool) -> str | None:
     if sufixo in lectura.EXTENSIONS_SOPORTADAS:
         return None
     if sufixo in LECTORES_EXTRA:
-        return "sen_proba_de_fugas" if anonimizar else None
+        return "sen_proba_de_fugas" if anonimizar and sufixo in formatos.EXTENSIONS_SO_SEN_ANONIMIZAR else None
     return "formato"
 
 
@@ -344,7 +348,10 @@ def _converter_documento(doc: _Documento, anonimizar: bool, rexistro, revisar=No
     opcions = markdown_ia.opcions_do_reductor(aforro)
     sufixo_orixinal = PurePosixPath(doc.nome.name).suffix
     sufixo = sufixo_orixinal.lower()
-    if sufixo not in lectura.EXTENSIONS_SOPORTADAS:  # formato novo: só chega aquí sen anonimizar
+    # Anonimizando, unha folla de cálculo lese cela a cela (`follas_anonimizadas`,
+    # a través de `lectura.cargar_documento_estruturado`), non co seu lector.
+    folla_anonimizada = anonimizar and sufixo in follas_anonimizadas.FORMATOS
+    if sufixo not in lectura.EXTENSIONS_SOPORTADAS and not folla_anonimizada:  # formato novo, sen anonimizar
         # Nunca se pide o .csv á parte anonimizando: o .csv non pasaría polo anonimizador.
         opcions_lector = {"dir_csv": str(dir_csv)} if dir_csv is not None and not anonimizar else {}
         lido = LECTORES_EXTRA[sufixo](str(doc.ruta), **opcions_lector)
@@ -389,9 +396,28 @@ def _converter_documento(doc: _Documento, anonimizar: bool, rexistro, revisar=No
         cartafol = pipeline._anonimizar_cartafoles_ruta(doc.nome.parent, rexistro, informe["persoas"])
     nome_visible = str(cartafol / nome_ficheiro)
     stem = PurePosixPath(nome_ficheiro).stem
+    avisos = _avisos_folla_anonimizada(contexto) if folla_anonimizada else []
     return _Convertido(cartafol, stem, ".anonimizado" + sufixo_orixinal + ".md", nome_visible, md.texto, paxinas,
-                       revisado=revisado is not None, fugas=fugas, orixe=str(doc.nome),
+                       avisos, revisado=revisado is not None, fugas=fugas, orixe=str(doc.nome),
                        tokens_antes=md.tokens_antes, tokens_despois=md.tokens_despois), informe
+
+
+def _avisos_folla_anonimizada(contexto: dict) -> list:
+    """Avisos dunha folla de cálculo anonimizada: o que non vai (ver
+    `follas_anonimizadas.textos_avisos`) e as follas grandes, que van
+    enteiras no .md: anonimizando nunca se escribe o `.csv` á parte (habería
+    que anonimizalo igual, nome do ficheiro e da folla incluídos). Só
+    cantidades: nin o nome do ficheiro nin o da folla (poden levar un nome)."""
+    avisos = follas_anonimizadas.textos_avisos(contexto.get("avisos"))
+    filas: dict = {}
+    for peza in contexto["pezas"]:
+        if peza.clase == "cela":
+            filas.setdefault(peza.folla, set()).add(peza.fila)
+    for numero in sorted(filas):
+        if len(filas[numero]) > formatos.follas.MAX_FILAS:
+            avisos.append(idioma.t("conversor.folla_grande_anonimizada", n=len(filas[numero]),
+                                   max=formatos.follas.MAX_FILAS))
+    return avisos
 
 
 def _contar_fugas(informe: dict) -> int:

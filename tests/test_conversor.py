@@ -370,17 +370,18 @@ class TestPuntosDeEnganche(_Base):
         super().tearDown()
 
     def test_lector_dun_formato_novo_so_sen_anonimizar(self):
-        conversor.LECTORES_EXTRA[".csv"] = lambda ruta, **_: "| a | b |\n| --- | --- |\n| 1 | 2 |\n"
+        # (.html: as follas de cálculo xa se anonimizan, ver tests/test_fugas_follas_reductor.py)
+        conversor.LECTORES_EXTRA[".html"] = lambda ruta, **_: "| a | b |\n| --- | --- |\n| 1 | 2 |\n"
         raiz = self.dir / "cartafol"
         raiz.mkdir()
-        (raiz / "taboa.csv").write_text("a;b\n1;2\n", encoding="utf-8")
+        (raiz / "taboa.html").write_text("<p>a b</p>", encoding="utf-8")
         resultado = conversor.converter(str(raiz))
         self.assertEqual(resultado.omitidos, [])
-        self.assertIn("| 1 | 2 |", (raiz / "taboa.csv.md").read_text(encoding="utf-8"))
+        self.assertIn("| 1 | 2 |", (raiz / "taboa.html.md").read_text(encoding="utf-8"))
         # anonimizando: sen proba de fugas, rexéitase (non se escribe nada)
         rexistro = RexistroCorrespondencias(str(self.dir / "rexistro"))
         resultado = conversor.converter(str(raiz), anonimizar=True, rexistro=rexistro, saida=str(self.dir / "s"))
-        self.assertIn(("taboa.csv", "sen_proba_de_fugas"), resultado.omitidos)
+        self.assertIn(("taboa.html", "sen_proba_de_fugas"), resultado.omitidos)
         self.assertEqual(resultado.saidas, [])
 
     def test_posprocesado(self):
@@ -445,10 +446,10 @@ class TestFormatosNovos(_Base):
         rexistro = RexistroCorrespondencias(str(self.dir / "rexistro"))
         resultado = conversor.converter(str(raiz), anonimizar=True, rexistro=rexistro, saida=str(self.dir / "s"))
         self.assertEqual(sorted(resultado.omitidos), [
-            ("aviso.eml", "sen_proba_de_fugas"), ("contas.xlsx", "sen_proba_de_fugas"),
-            ("norma.html", "sen_proba_de_fugas"),
+            ("aviso.eml", "sen_proba_de_fugas"), ("norma.html", "sen_proba_de_fugas"),
             ("resumo.pptx", "sen_proba_de_fugas")])
-        self.assertEqual(resultado.saidas, [])
+        # A folla de cálculo si: cela a cela con `follas_anonimizadas` (tests/test_fugas_follas_reductor.py)
+        self.assertEqual([Path(s).name for s in resultado.saidas], ["contas.anonimizado.xlsx.md"])
 
     def test_liña_de_comandos_amosa_os_avisos(self):
         raiz = self._cartafol()
@@ -532,16 +533,20 @@ class TestCsvAparte(_Base):
         self.assertFalse((raiz / "b.csv.md").exists())
 
     def test_anonimizando_non_escribe_csv(self):
+        # Anonimizando, a folla convértese (cela a cela, `follas_anonimizadas`) pero
+        # o .csv á parte NON se escribe: a táboa vai enteira no .md, cun aviso.
         raiz = self.dir / "expediente"
         self._folla(raiz / "libro.csv")
         saida = self.dir / "saida"
         rexistro = RexistroCorrespondencias(str(self.dir / "rexistro"))
         resultado = conversor.converter(str(raiz), anonimizar=True, rexistro=rexistro, saida=str(saida),
                                         csv_aparte=True)
-        self.assertEqual(resultado.omitidos, [("libro.csv", "sen_proba_de_fugas")])
+        self.assertEqual(resultado.omitidos, [])
         self.assertEqual(resultado.csv, [])
         self.assertEqual(sorted(p.name for p in raiz.rglob("*.csv")), ["libro.csv"])
-        self.assertFalse(saida.exists() and list(saida.rglob("*")))
+        self.assertEqual(list(saida.rglob("*.csv")), [])
+        self.assertIn("| 599 | 1198 |", Path(resultado.saidas[0]).read_text(encoding="utf-8"))
+        self.assertTrue(resultado.avisos["libro.csv"])
         # e se un lector chegase a executarse anonimizando, non recibe `dir_csv`
         recibido = {}
 
@@ -551,8 +556,9 @@ class TestCsvAparte(_Base):
 
         orixinal = dict(conversor.LECTORES_EXTRA)
         self.addCleanup(lambda: (conversor.LECTORES_EXTRA.clear(), conversor.LECTORES_EXTRA.update(orixinal)))
-        conversor.LECTORES_EXTRA[".csv"] = lector
-        doc = conversor._Documento(PurePosixPath("libro.csv"), raiz / "libro.csv")
+        conversor.LECTORES_EXTRA[".html"] = lector
+        (raiz / "libro.html").write_text("<p>a</p>", encoding="utf-8")
+        doc = conversor._Documento(PurePosixPath("libro.html"), raiz / "libro.html")
         conversor._converter_documento(doc, False, None, None, self.dir / "x")
         self.assertEqual(recibido, {"dir_csv": str(self.dir / "x")})
         recibido.clear()

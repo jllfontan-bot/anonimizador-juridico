@@ -459,5 +459,6 @@
  "follas.aviso.cambios": "Registro de cambios: borrado.",
  "follas.aviso.macros": "Macros: borradas.",
  "follas.aviso.miniatura": "Miniatura del documento: borrada.",
- "follas.aviso.configuracion": "Configuración de impresión y de la vista (área de impresión, títulos, ajustes): borrada."
+ "follas.aviso.configuracion": "Configuración de impresión y de la vista (área de impresión, títulos, ajustes): borrada.",
+ "conversor.folla_grande_anonimizada": "Una hoja tiene {n} filas (más de {max}): al anonimizar va entera en el .md, sin .csv aparte."
 }

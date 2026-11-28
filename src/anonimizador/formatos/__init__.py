@@ -6,10 +6,12 @@ Punto de enganche do motor do conversor: `LECTORES` (extensión -> módulo) e
 `a_markdown(ruta)` e `convertir(ruta, ...)`, que devolve un `Conversion` co
 Markdown, os avisos e os ficheiros escritos á parte.
 
-MODO ANONIMIZADO: estes formatos NON se poden anonimizar aínda -- cada un
-necesita os seus tests de fuga (punto 6 do estudo; lista de escondites en
-`ESCONDITES.md`). O motor debe rexeitalos nese modo con
-`EXTENSIONS_SO_SEN_ANONIMIZAR`.
+MODO ANONIMIZADO: estes lectores NON anonimizan. Un formato só se pode
+anonimizar cando ten os seus tests de fuga (punto 6 do estudo; lista de
+escondites en `ESCONDITES.md`); os que non os teñen están en
+`EXTENSIONS_SO_SEN_ANONIMIZAR` e o motor rexéitaos nese modo. As follas de
+cálculo (`follas_anonimizadas.FORMATOS`) xa os teñen, pero anonimizando non
+pasan por `follas` senón por `follas_anonimizadas` (cela a cela).
 """
 
 from __future__ import annotations
@@ -17,13 +19,16 @@ from __future__ import annotations
 import inspect
 from pathlib import Path
 
+from .. import follas_anonimizadas
 from . import correos, follas, paxinas_html, presentacions
 from ._comun import Conversion
 
 LECTORES = {ext: modulo for modulo in (follas, presentacions, paxinas_html, correos) for ext in modulo.FORMATOS}
 EXTENSIONS = tuple(sorted(LECTORES))
-# Todas, de momento: ningunha ten aínda os tests de fuga do modo anonimizado.
-EXTENSIONS_SO_SEN_ANONIMIZAR = EXTENSIONS
+# As que aínda non teñen os tests de fuga do modo anonimizado. As follas de
+# cálculo si (`tests/test_fugas_follas*.py`): anonimizando lense con
+# `follas_anonimizadas`, non co lector `follas` (que só vale sen anonimizar).
+EXTENSIONS_SO_SEN_ANONIMIZAR = tuple(e for e in EXTENSIONS if e not in follas_anonimizadas.FORMATOS)
 
 
 def convertir(ruta: str, **opcions) -> Conversion:

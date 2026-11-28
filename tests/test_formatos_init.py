@@ -49,7 +49,12 @@ class TestFormatos(unittest.TestCase):
 
     def test_formatos_que_so_valen_sen_anonimizar(self):
         # En modo anonimizado rexéitanse ata ter os seus tests de fugas (punto 6).
-        self.assertEqual(formatos.EXTENSIONS_SO_SEN_ANONIMIZAR, formatos.EXTENSIONS)
+        # As follas de cálculo xa os teñen (anonimizando van por `follas_anonimizadas`).
+        from anonimizador import follas_anonimizadas
+
+        self.assertEqual(set(formatos.EXTENSIONS) - set(formatos.EXTENSIONS_SO_SEN_ANONIMIZAR),
+                         set(follas_anonimizadas.FORMATOS))
+        self.assertEqual(set(formatos.EXTENSIONS_SO_SEN_ANONIMIZAR), {".pptx", ".odp", ".html", ".htm", ".eml"})
 
 
 if __name__ == "__main__":

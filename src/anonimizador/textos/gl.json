@@ -459,5 +459,6 @@
  "follas.aviso.cambios": "Rexistro de cambios: borrado.",
  "follas.aviso.macros": "Macros: borradas.",
  "follas.aviso.miniatura": "Miniatura do documento: borrada.",
- "follas.aviso.configuracion": "Configuración de impresión e da vista (área de impresión, títulos, axustes): borrada."
+ "follas.aviso.configuracion": "Configuración de impresión e da vista (área de impresión, títulos, axustes): borrada.",
+ "conversor.folla_grande_anonimizada": "Unha folla ten {n} filas (máis de {max}): anonimizando vai enteira no .md, sen .csv á parte."
 }
