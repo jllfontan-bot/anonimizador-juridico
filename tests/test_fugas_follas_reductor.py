@@ -15,10 +15,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import openpyxl
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from anonimizador import conversor, follas_anonimizadas, formatos
+from anonimizador import conversor, follas_anonimizadas, formatos, idioma
 from anonimizador.registry import RexistroCorrespondencias
 from test_fugas_follas import ANTIA, BRAIS, DNI_ANTIA, DNI_XOAN, SENSIBLES, XOAN, _libro_con_escondites
 
@@ -114,6 +116,34 @@ class TestXlsx(_Base):
         self.assertIn("anonimizado: non", md)
         self.assertNotIn(f"Cónxuxe", md)  # follas agochadas fóra, coma sempre
         self.assertTrue(resultado.avisos["clientes.xlsx"])
+
+
+class TestAvisosDoMd(_Base):
+    """O Reductor non escribe ningunha folla, só o .md, e nel o agochado
+    vese: os avisos non poden dicir que «segue agochado»."""
+
+    def test_agochado_e_filtros_din_que_no_md_se_ve(self):
+        libro = openpyxl.Workbook()
+        for fila in (["Concepto", "Importe"], ["taxas", 180], ["marmelada de amorodo", 650]):
+            libro.active.append(fila)
+        libro.active.row_dimensions[3].hidden = True
+        libro.active.auto_filter.ref = "A1:B3"
+        libro.save(self.raiz / "contas.xlsx")
+
+        resultado = self._converter()
+
+        self.assertIn("marmelada de amorodo", self._toda_a_saida())
+        avisos = resultado.avisos["contas.xlsx"]
+        for codigo in ("agochado", "filtros"):
+            for lingua in ("gl", "es"):  # os dous idiomas teñen texto propio
+                self.assertNotEqual(idioma.t(f"follas.aviso_md.{codigo}", lingua, n=1),
+                                    f"follas.aviso_md.{codigo}")
+            self.assertIn(idioma.t(f"follas.aviso_md.{codigo}", n=1), avisos)
+            # O texto do Anonimizador (fala do arquivo de saída) non sae aquí...
+            do_arquivo = follas_anonimizadas.textos_avisos([(codigo, 1)])[0]
+            self.assertNotIn(do_arquivo, avisos)
+            # ...e alí segue sendo o de sempre.
+            self.assertEqual(do_arquivo, idioma.t(f"follas.aviso.{codigo}", n=1))
 
 
 class TestExtensions(unittest.TestCase):

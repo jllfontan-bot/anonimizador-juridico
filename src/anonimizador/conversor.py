@@ -412,7 +412,7 @@ def _avisos_folla_anonimizada(contexto: dict) -> list:
     enteiras no .md: anonimizando nunca se escribe o `.csv` á parte (habería
     que anonimizalo igual, nome do ficheiro e da folla incluídos). Só
     cantidades: nin o nome do ficheiro nin o da folla (poden levar un nome)."""
-    avisos = follas_anonimizadas.textos_avisos(contexto.get("avisos"))
+    avisos = follas_anonimizadas.textos_avisos(contexto.get("avisos"), so_md=True)
     filas: dict = {}
     for peza in contexto["pezas"]:
         if peza.clase == "cela":
@@ -650,8 +650,8 @@ def converter(
     `csv_aparte` (por defecto si): as follas de máis de `follas.MAX_FILAS`
     filas van a un `.csv` canda o seu `.md` (no mesmo cartafol; a ruta sae
     en `Resultado.csv` e nos avisos) e o `.md` leva só a cabeceira de
-    columnas; sen el a táboa sae enteira, cun aviso. Só afecta aos formatos
-    novos, que só se converten sen anonimizar."""
+    columnas; sen el a táboa sae enteira, cun aviso. Só afecta á conversión
+    sen anonimizar: anonimizando, as follas van enteiras no .md."""
     with DirectorioTemporal() as tmp_csv:  # os .csv viven aquí ata a fase de escritura
         return _converter(entrada, Path(tmp_csv), anonimizar, un_so_md, saida, rexistro, data, aforro,
                           caracteres_por_parte, progreso, cancelar, revisar, csv_aparte,

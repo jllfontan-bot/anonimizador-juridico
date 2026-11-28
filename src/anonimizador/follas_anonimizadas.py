@@ -142,12 +142,19 @@ class _Avisos:
         return [(codigo, self.contas[codigo]) for codigo in self.ORDE if self.contas.get(codigo)]
 
 
-def textos_avisos(avisos) -> list:
+# Avisos que falan do arquivo de saída: cando só sae o .md (Reductor), alí o
+# agochado vese, así que levan texto propio ("follas.aviso_md.*").
+_AVISOS_PROPIOS_DO_MD = frozenset({"agochado", "filtros"})
+
+
+def textos_avisos(avisos, so_md: bool = False) -> list:
     """Textos para a persoa (no idioma da interface) dos `contexto["avisos"]`
-    / `informe["avisos_formato"]`: só cantidades, nunca contido do arquivo."""
+    / `informe["avisos_formato"]`: só cantidades, nunca contido do arquivo.
+    `so_md`: non se escribe ningunha folla de saída, só o .md (Reductor)."""
     from . import idioma
 
-    return [idioma.t(f"follas.aviso.{codigo}", n=n) for codigo, n in (avisos or [])]
+    return [idioma.t(f"follas.{'aviso_md' if so_md and codigo in _AVISOS_PROPIOS_DO_MD else 'aviso'}.{codigo}",
+                     n=n) for codigo, n in (avisos or [])]
 
 
 def _sen_retornos(texto: str) -> str:

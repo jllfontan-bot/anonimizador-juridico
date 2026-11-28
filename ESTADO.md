@@ -457,6 +457,7 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 - Fusionada `claude/fuga-notas-docx-a41547` (`a3db7ac`); as novidades dino. No Reductor 1.2.0 comprobouse que notas ao pé, cadros de texto e controis de contido non entraban no `.md` (sen fuga).
 - A separación do repositorio (Fase B) prepárase noutra sesión; este envío sae do repositorio actual. Sen push, merge a `main` nin etiquetas.
 - Batería completa sobre a fusión (28/11): 1384 tests OK (1 omitido), ~6 min. Lanzada sen `PYTHONPATH`, `test_aforro_ia` non se importa: os seus 60 tests pasáronse á parte con `PYTHONPATH=src`.
+- Batería completa tras H7 (28/11, con `PYTHONPATH=src`): 1385 tests OK (1 omitido), ~6 min.
 
 ### Antes de montar (decide o usuario)
 1. [ ] Confirmar en Partner Center que os envíos do 16/11 están publicados.
@@ -464,7 +465,7 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 3. [x] Fuga das notas ao pé dos `.docx`: corrección fusionada.
 4. [ ] ⚖️ **H5**: o agochado dunha folla vai á vista no `.md`. ¿Abonda con informar, debe preguntar o programa ou marcar no `.md` o que estaba agochado? A ficha e as condicións do Anonimizador non o din (frase proposta, sen aplicar, na 4.3 da valoración).
 5. [ ] ⚖️ **Diferenza B**, cambio **[28/11]** (apartado 3 das condicións do Reductor): o texto aprobouno o usuario o 15/11, pero este cambio **sen revisión de avogado**. Decidir se se envía así.
-6. [ ] **H7** (opcional; se se corrixe, antes de etiquetar): avisos `follas.aviso.agochado` e `follas.aviso.filtros` confusos no Reductor, con test.
+6. [x] **H7** (28/11): o Reductor amosa textos propios (`follas.aviso_md.agochado` e `.filtros`: no `.md` o agochado vese), con test; o Anonimizador non cambia. Corrixido tamén o docstring de `conversor.convertir`. **Falta levalo ao repositorio novo do Reductor**, copiado desde `1fd87f3`.
 
 ### Pasos do envío
 1. [x] (Claude, local) Versións subidas, corrección fusionada, batería completa e commit. O paquete levará tamén o posterior ás etiquetas do 16/11 que xa está en `main` (aviso de dous rexistros, `de262bb`).
