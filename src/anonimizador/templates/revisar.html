@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}{{ t("revisar.pestana", ruta=sesion.ruta_orixe) }}{% endblock %}
 {% block contido %}
+{% from "_avisos_formato.html" import lista_avisos_formato with context %}
 {% if sesion.corpus_id %}
 <h1>Documento {{ sesion.corpus_posicion }}: {{ sesion.corpus_id }}</h1>
 <p class="subtitulo">{{ sesion.corpus_titulo }}</p>
@@ -30,6 +31,8 @@
   {% if cartafol_saida %}{{ cartafol_saida }}{% else %}{{ t("revisar.mesmo_cartafol") }}{% endif %}
 </p>
 {% endif %}
+
+{{ lista_avisos_formato(avisos_formato) }}
 
 <form method="post" action="{{ url_for('confirmar', sid=sid) }}">
   <input type="hidden" name="rexistro_dir" value="{{ rexistro_dir }}">

@@ -1,0 +1,9 @@
+{# Avisos do que a folla de cálculo de saída xa non leva (`web._avisos_formato`). #}
+{% macro lista_avisos_formato(avisos) %}
+{%- if avisos %}
+<div class="tarxeta avisos-formato">
+  <strong>{{ t("follas.avisos_titulo") }}</strong>
+  <ul>{% for aviso in avisos %}<li>{{ aviso }}</li>{% endfor %}</ul>
+</div>
+{%- endif %}
+{%- endmacro %}

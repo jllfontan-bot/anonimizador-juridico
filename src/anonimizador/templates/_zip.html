@@ -8,6 +8,11 @@
   <ul>{% for d in r.documentos_con_fugas %}<li><code>{{ d.orixe }}</code> → <code>{{ d.saida }}</code></li>{% endfor %}</ul>
 </div>
 {%- endif %}
+{%- for d in r.documentos_con_avisos|default([]) %}
+<div class="mencions"><code>{{ d.saida }}</code> — {{ t("follas.avisos_titulo") }}
+  <ul>{% for aviso in d.avisos %}<li>{{ aviso }}</li>{% endfor %}</ul>
+</div>
+{%- endfor %}
 {%- if r.temporal_sen_borrar %}
 <div class="mencions"><strong>{{ r.temporal_sen_borrar }}</strong></div>
 {%- endif %}

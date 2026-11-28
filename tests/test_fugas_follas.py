@@ -443,5 +443,88 @@ class TestXlsx(_Base):
         self.assertSenFugas(_todo_o_paquete(saida))
 
 
+# -- avisos do que se borra ------------------------------------------------------
+
+class TestAvisos(_Base):
+    """O que o .xlsx de saída xa non leva avísase (`contexto["avisos"]`,
+    `informe["avisos_formato"]`), na web e no Reductor."""
+
+    def setUp(self):
+        super().setUp()
+        self.entrada = self.dir / "clientes.xlsx"
+        _libro_con_escondites(self.entrada)
+
+    def test_codigos_do_libro_con_escondites(self):
+        _, contexto = follas_anonimizadas.cargar(str(self.entrada))
+        codigos = {codigo: n for codigo, n in contexto["avisos"]}
+        for codigo in ("metadatos", "comentarios_autor", "comentarios_fios", "nomes_definidos", "graficos",
+                       "ligazons", "formulas_valor", "formulas_baleiras", "validacions", "formato_condicional",
+                       "filtros", "cabeceiras_pes", "formato_numerico", "ligazons_externas", "agochado"):
+            self.assertIn(codigo, codigos)
+        self.assertEqual(codigos["graficos"], 1)
+        self.assertEqual(codigos["ligazons"], 1)
+        self.assertEqual(codigos["formulas_valor"], 1)  # B6 (texto literal, co valor gardado)
+        # B5, B7 (outra folla), B8 (nome definido): sen valor gardado; B9: CELL
+        self.assertEqual(codigos["formulas_baleiras"], 4)
+        textos = follas_anonimizadas.textos_avisos(contexto["avisos"])
+        self.assertEqual(len(textos), len(contexto["avisos"]))
+        self.assertSenFugas("\n".join(textos))
+
+    def test_libro_simple_sen_avisos(self):
+        ruta = self.dir / "simple.xlsx"
+        libro = openpyxl.Workbook()
+        libro.properties.creator = None
+        libro.active.append(["Nome", "Importe"])
+        libro.active.append([ANTIA, 3])
+        libro.active["B3"] = "=SUM(B2:B2)"
+        libro.save(str(ruta))
+        self.assertEqual(follas_anonimizadas.cargar(str(ruta))[1]["avisos"], [])
+        csv_ = self.dir / "simple.csv"
+        csv_.write_text(f"Nome;Importe\n{ANTIA};3\n", encoding="utf-8")
+        self.assertEqual(follas_anonimizadas.cargar(str(csv_))[1]["avisos"], [])
+
+    def test_no_informe(self):
+        _, informe, _ = anonimizar_e_gardar_detallado(str(self.entrada), str(self.dir / "x.anonimizado.xlsx"),
+                                                      self.rexistro)
+        self.assertIn("graficos", {c for c, _ in informe["avisos_formato"]})
+
+    def _web(self):
+        from anonimizador import web
+
+        web.SESIONS.clear()
+        return web, web.app.test_client(), str(self.dir / "rexistro_web")
+
+    def test_web_automatico(self):
+        web, cliente, rexistro_dir = self._web()
+        resposta = cliente.post("/procesar", data={"ruta": str(self.entrada), "rexistro": rexistro_dir,
+                                                    "modo": "automatico"})
+        html = resposta.get_data(as_text=True)
+        self.assertIn(follas_anonimizadas.textos_avisos([("graficos", 1)])[0], html)
+        self.assertSenFugas(html)
+
+    def test_web_zip(self):
+        web, cliente, rexistro_dir = self._web()
+        entrada = self.dir / "exp.zip"
+        with zipfile.ZipFile(entrada, "w") as zf:
+            zf.write(self.entrada, "clientes.xlsx")
+        resposta = cliente.post("/procesar", data={"ruta": str(entrada), "rexistro": rexistro_dir,
+                                                    "modo": "automatico"})
+        html = resposta.get_data(as_text=True)
+        self.assertIn(follas_anonimizadas.textos_avisos([("graficos", 1)])[0], html)
+        self.assertSenFugas(html)
+
+    def test_web_revision_confirmada(self):
+        web, cliente, rexistro_dir = self._web()
+        resposta = cliente.post("/procesar", data={"ruta": str(self.entrada), "rexistro": rexistro_dir},
+                                follow_redirects=True)
+        sid = resposta.request.path.rsplit("/", 1)[-1]
+        aviso = follas_anonimizadas.textos_avisos([("ligazons", 1)])[0]
+        self.assertIn(aviso, resposta.get_data(as_text=True))  # xa na pantalla de revisión
+        persoas = [p["codigo"] for p in web.SESIONS[sid]["informe"]["persoas"]]
+        resposta = cliente.post(f"/revisar/{sid}/confirmar", data={
+            "rexistro_dir": rexistro_dir, "decisions_v2": "1", "anonimizar": persoas})
+        self.assertIn(aviso, resposta.get_data(as_text=True))
+
+
 if __name__ == "__main__":
     unittest.main()

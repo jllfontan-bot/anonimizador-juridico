@@ -709,6 +709,10 @@ def anonimizar_texto_detallado(
             {"categoria": a.categoria, "termo": a.termo, "contexto": a.contexto}
             for a in categoria_especial
         ],
+        # O que o arquivo de saída xa non leva (follas: gráficos, ligazóns,
+        # fórmulas cambiadas polo valor...): [(código, cantos)], para avisar
+        # (`follas_anonimizadas.textos_avisos`). Só cantidades, nunca contido.
+        "avisos_formato": [list(a) for a in (contexto or {}).get("avisos") or []],
     }
     return texto_anonimizado, informe, substitucions
 

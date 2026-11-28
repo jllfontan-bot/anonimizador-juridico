@@ -33,7 +33,7 @@ from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, make_response, redirect, render_template, request, url_for
 
-from . import copia_md, corpus_revision, explorador, idioma, informe_pdf, markdown_ia, ner, selector
+from . import copia_md, corpus_revision, explorador, follas_anonimizadas, idioma, informe_pdf, markdown_ia, ner, selector
 from .pipeline import (
     _aplicar_substitucions_a_texto,
     anonimizar_e_gardar_detallado,
@@ -562,7 +562,15 @@ def _procesar_automatico(ruta: str, cartafol_saida: str | None, rexistro, con_co
         "n_risco_alto": n_risco_alto,
         "n_exentos_cargo_publico": len(informe.get("exentos_cargo_publico", [])),
         "n_categoria_especial": len(informe.get("categoria_especial", [])),
+        "avisos_formato": _avisos_formato(informe),
     }
+
+
+def _avisos_formato(informe: dict | None) -> list:
+    """Textos do que a folla de cálculo de saída xa non leva (gráficos,
+    ligazóns, fórmulas cambiadas polo seu valor...): ver
+    `follas_anonimizadas.textos_avisos`. Baleiro nos demais formatos."""
+    return follas_anonimizadas.textos_avisos((informe or {}).get("avisos_formato"))
 
 
 def _e_zip(ruta: str) -> bool:
@@ -647,6 +655,11 @@ class _ZipsDoLote:
                 {"orixe": d["nome"], "saida": d["saida"]}
                 for d in documentos
                 if any(r["confianza"] == "alta" for r in d["informe"].get("risco_residual", []))
+            ],
+            # Follas de cálculo do zip: o que xa non levan (nome de saída, anonimizado).
+            "documentos_con_avisos": [
+                {"saida": d["saida"], "avisos": _avisos_formato(d["informe"])}
+                for d in documentos if d["informe"].get("avisos_formato")
             ],
             "omitidos_zip": [
                 {"nome": nome, "motivo": idioma.t(f"zip.motivo.{motivo}")}
@@ -984,6 +997,7 @@ def revisar(sid):
         risco_residual=sesion["informe"].get("risco_residual", []),
         categoria_especial=sesion["informe"].get("categoria_especial", []),
         exentos_cargo_publico=sesion["informe"].get("exentos_cargo_publico", []),
+        avisos_formato=_avisos_formato(sesion["informe"]),
     )
 
 
@@ -1119,6 +1133,7 @@ def confirmar(sid):
     return render_template(
         "confirmado.html", sesion=sesion, ruta_saida=ruta_saida, aviso_formato=aviso_formato,
         seguinte_corpus=seguinte_corpus, ruta_copia_md=ruta_copia_md,
+        avisos_formato=_avisos_formato(sesion["informe"]),
     )
 
 

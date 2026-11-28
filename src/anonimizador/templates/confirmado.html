@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}{{ t("confirmado.titulo") }}{% endblock %}
 {% block contido %}
+{% from "_avisos_formato.html" import lista_avisos_formato with context %}
 <h1>{{ t("confirmado.titulo") }}</h1>
 {% if aviso_formato %}
 <div class="erro">{{ aviso_formato }}</div>
@@ -9,6 +10,7 @@
   {{ t("confirmado.gardado", ruta=ruta_saida|e)|safe }}
   {% if ruta_copia_md %}{{ t("confirmado.copia_md", ruta=ruta_copia_md|e)|safe }}{% endif %}
 </div>
+{{ lista_avisos_formato(avisos_formato) }}
 <h2>{{ t("confirmado.texto_final") }}</h2>
 <textarea readonly>{{ sesion.texto_final }}</textarea>
 {% if seguinte_corpus %}

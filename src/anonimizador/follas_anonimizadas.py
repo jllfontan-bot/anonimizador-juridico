@@ -109,6 +109,37 @@ class _Texto:
         return "".join(self.partes)
 
 
+class _Avisos:
+    """O que o arquivo de saída xa non leva (ou leva cambiado), para
+    avisalo: código -> cantas veces. `lista()` vai a `contexto["avisos"]`
+    (e de aí a `informe["avisos_formato"]`); os textos, `textos_avisos`."""
+
+    ORDE = (
+        "agochado", "metadatos", "comentarios_autor", "comentarios_fios", "anotacions_autor", "nomes_definidos",
+        "graficos", "imaxes", "formas", "obxectos", "ligazons", "ligazons_externas", "formulas_valor",
+        "formulas_baleiras", "formato_numerico", "validacions", "formato_condicional", "filtros",
+        "cabeceiras_pes", "proteccion", "cambios", "macros", "miniatura", "configuracion",
+    )
+
+    def __init__(self):
+        self.contas: dict = {}
+
+    def contar(self, codigo: str, n: int = 1) -> None:
+        if n:
+            self.contas[codigo] = self.contas.get(codigo, 0) + n
+
+    def lista(self) -> list:
+        return [(codigo, self.contas[codigo]) for codigo in self.ORDE if self.contas.get(codigo)]
+
+
+def textos_avisos(avisos) -> list:
+    """Textos para a persoa (no idioma da interface) dos `contexto["avisos"]`
+    / `informe["avisos_formato"]`: só cantidades, nunca contido do arquivo."""
+    from . import idioma
+
+    return [idioma.t(f"follas.aviso.{codigo}", n=n) for codigo, n in (avisos or [])]
+
+
 def _sen_retornos(texto: str) -> str:
     """Saltos de liña dentro dunha cela coma "\n": a revisión web devolve
     o texto con "\n" (o navegador manda "\r\n" e `web.confirmar` normalízao)
@@ -309,7 +340,7 @@ def _cargar_csv(ruta: str) -> tuple:
     return _contexto(
         "csv", construtor, filas=filas, codificacion=codificacion, delimitador=delimitador,
         fin_de_liña="\r\n" if "\r\n" in texto_ficheiro else "\n",
-        salto_final=texto_ficheiro.endswith(("\n", "\r")),
+        salto_final=texto_ficheiro.endswith(("\n", "\r")), avisos=[],
     )
 
 
@@ -380,18 +411,22 @@ def _texto_numero(valor) -> str:
     return repr(valor)
 
 
-def _plan_da_cela(cela, valor_gardado):
+def _plan_da_cela(cela, valor_gardado, avisos: "_Avisos | None" = None):
     """(texto para o NER ou None, valor que se escribe se non hai texto).
-    O texto vai a unha peza; o valor, tal cal."""
+    O texto vai a unha peza; o valor, tal cal. Unha fórmula que non queda
+    cóntase en `avisos` (cambiada polo seu valor, ou baleirada)."""
     from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 
+    avisos = avisos if avisos is not None else _Avisos()
     valor = cela.value
     if isinstance(valor, (ArrayFormula, DataTableFormula)) or cela.data_type == "f":
         if cela.data_type == "f" and _formula_segura(valor):
             return None, ("formula", valor)
         if _FUNCIONS_DO_EQUIPO.search(str(getattr(valor, "text", valor) or "")):
+            avisos.contar("formulas_baleiras")
             return None, None  # CELL("filename"), INFO("directory"): rutas co usuario do equipo
         valor = valor_gardado  # o que mostraba o programa: anonimízase coma unha cela máis
+        avisos.contar("formulas_baleiras" if valor is None or valor == "" else "formulas_valor")
     if valor is None:
         return None, None
     if isinstance(valor, bool) or isinstance(valor, (datetime.datetime, datetime.date, datetime.time,
@@ -403,19 +438,78 @@ def _plan_da_cela(cela, valor_gardado):
     return (_sen_retornos(texto) if texto else None), ("valor", texto)
 
 
+_PROPIEDADES_CON_DATOS = ("creator", "lastModifiedBy", "title", "subject", "keywords", "description", "category")
+_CABECEIRAS_E_PES = ("oddHeader", "oddFooter", "evenHeader", "evenFooter", "firstHeader", "firstFooter")
+
+
+def _avisos_do_paquete_xlsx(ruta: str, libro, avisos: _Avisos) -> None:
+    """Avisos das partes do paquete que non se copian (mírase o zip: openpyxl
+    non le as formas nin os fíos de comentarios)."""
+    import zipfile
+
+    with zipfile.ZipFile(ruta) as zf:
+        nomes = zf.namelist()
+        formas = 0
+        for nome in nomes:
+            if re.fullmatch(r"xl/drawings/drawing\d*\.xml", nome):
+                xml = zf.read(nome).decode("utf-8", errors="ignore")
+                formas += len(re.findall(r"<(?:\w+:)?sp[ >]", xml))
+        app = zf.read("docProps/app.xml").decode("utf-8", errors="ignore") if "docProps/app.xml" in nomes else ""
+        core = zf.read("docProps/core.xml").decode("utf-8", errors="ignore") if "docProps/core.xml" in nomes else ""
+    avisos.contar("graficos", sum(1 for n in nomes if re.fullmatch(r"xl/charts/chart\d*\.xml", n)))
+    avisos.contar("imaxes", sum(1 for n in nomes if n.startswith("xl/media/")))
+    avisos.contar("formas", formas)
+    avisos.contar("obxectos", sum(1 for n in nomes if n.startswith("xl/embeddings/")))
+    avisos.contar("comentarios_fios", int(any(n.startswith(("xl/threadedComments/", "xl/persons/")) for n in nomes)))
+    avisos.contar("ligazons_externas", sum(1 for n in nomes if re.fullmatch(r"xl/externalLinks/externalLink\d*\.xml", n)))
+    avisos.contar("cambios", int(any(n.startswith("xl/revisions/") for n in nomes)))
+    avisos.contar("macros", int(any(n.lower().endswith("vbaproject.bin") for n in nomes)))
+    # Do core.xml, non de `libro.properties` (openpyxl pon "openpyxl" de autor se non hai).
+    metadatos = re.search(r"<(?:\w+:)?(?:%s)\b[^>]*>\s*[^<\s]" % "|".join(_PROPIEDADES_CON_DATOS), core) \
+        or "docProps/custom.xml" in nomes or re.search(r"<(?:Company|Manager)>[^<]", app)
+    avisos.contar("metadatos", int(bool(metadatos)))
+    nomes_definidos = len(libro.defined_names) + sum(len(getattr(f, "defined_names", {})) for f in libro.worksheets)
+    avisos.contar("nomes_definidos", nomes_definidos)
+
+
+def _avisos_da_folla_xlsx(folla, avisos: _Avisos) -> None:
+    agochada = folla.sheet_state != "visible" \
+        or any(d.hidden for d in folla.row_dimensions.values()) \
+        or any(d.hidden for d in folla.column_dimensions.values())
+    avisos.contar("agochado", int(agochada))
+    avisos.contar("validacions", len(folla.data_validations.dataValidation))
+    avisos.contar("formato_condicional", len(folla.conditional_formatting))
+    avisos.contar("filtros", int(bool(folla.auto_filter.ref)))
+    cabeceiras = any(getattr(getattr(folla.HeaderFooter, nome, None), parte, None) is not None
+                     and getattr(getattr(folla.HeaderFooter, nome), parte).text
+                     for nome in _CABECEIRAS_E_PES for parte in ("left", "center", "right"))
+    avisos.contar("cabeceiras_pes", int(bool(cabeceiras)))
+    avisos.contar("configuracion", int(bool(folla.print_title_rows or folla.print_title_cols or folla.print_area)))
+    avisos.contar("proteccion", int(bool(folla.protection.sheet)))
+
+
 def _cargar_xlsx(ruta: str) -> tuple:
     import openpyxl
 
     libro = openpyxl.load_workbook(ruta, data_only=False, keep_links=False)
     valores = openpyxl.load_workbook(ruta, data_only=True, keep_links=False)
     construtor = _Texto()
+    avisos = _Avisos()
+    _avisos_do_paquete_xlsx(ruta, libro, avisos)
     plan = {}  # (folla, fila, columna) -> ("formula"|"valor", valor) para as celas sen peza
     for n_folla, (folla, folla_valores) in enumerate(zip(libro.worksheets, valores.worksheets)):
         construtor.liña([(_sen_retornos(folla.title), "titulo", n_folla, 0, 0, folla.title)])
+        _avisos_da_folla_xlsx(folla, avisos)
         comentarios = []
         filas: dict = {}
         for (fila, columna), cela in sorted(folla._cells.items()):
-            texto, valor = _plan_da_cela(cela, folla_valores.cell(fila, columna).value)
+            texto, valor = _plan_da_cela(cela, folla_valores.cell(fila, columna).value, avisos)
+            if cela.hyperlink is not None:
+                avisos.contar("ligazons")
+            if cela.has_style and _formato_numerico_seguro(cela.number_format) != cela.number_format:
+                avisos.contar("formato_numerico")
+            if cela.comment is not None and cela.comment.text and (cela.comment.author or "").strip():
+                avisos.contar("comentarios_autor")
             if texto is not None:
                 filas.setdefault(fila, []).append((texto, "cela", n_folla, fila, columna, valor[1]))
             elif valor is not None:
@@ -426,7 +520,7 @@ def _cargar_xlsx(ruta: str) -> tuple:
             construtor.liña(filas[fila])
         for comentario in comentarios:
             construtor.liña([comentario])
-    return _contexto("xlsx", construtor, libro=libro, plan=plan)
+    return _contexto("xlsx", construtor, libro=libro, plan=plan, avisos=avisos.lista())
 
 
 def _formato_numerico_seguro(formato: str) -> str:

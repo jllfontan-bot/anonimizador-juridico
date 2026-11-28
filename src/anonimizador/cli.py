@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import consola, copia_md, idioma
+from . import consola, copia_md, follas_anonimizadas, idioma
 from .pipeline import ZipRexeitado, anonimizar_e_gardar, gardar_zip_preparado, preparar_zip, ruta_saida_por_defecto
 from .registry import RexistroCorrespondencias, substituir_con_reintentos
 
@@ -143,6 +143,8 @@ def main():
                 n_especial = len(informe.get("categoria_especial", []))
                 aviso_especial = f" -- {n_especial} dato(s) de categoría especial" if n_especial else ""
                 print(f"  {nome}: {len(informe['persoas'])} persoa(s) ({n_marcados} marcadas){aviso_risco}{aviso_especial}")
+                for aviso in follas_anonimizadas.textos_avisos(informe.get("avisos_formato")):
+                    print(f"     - {aviso}")
             if resultado["omitidos"]:
                 print("Ficheiros OMITIDOS do zip de saida (non se puideron revisar):")
                 for nome, motivo in resultado["omisions"]:
@@ -190,6 +192,11 @@ def main():
                     print(f'   - "{r["texto"]}" -- ...{r["contexto"]}...')
         if n_risco_baixo:
             print(f"  ({n_risco_baixo} revision(s) opcional(is) mais de confianza baixa -- ver --informe)")
+        avisos_formato = follas_anonimizadas.textos_avisos(informe.get("avisos_formato"))
+        if avisos_formato:
+            print(idioma.t("follas.avisos_titulo"))
+            for aviso in avisos_formato:
+                print(f"   - {aviso}")
 
     elif args.comando == "servir":
         from .web import executar
