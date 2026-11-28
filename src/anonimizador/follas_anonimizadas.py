@@ -363,8 +363,12 @@ def _formula_segura(formula) -> bool:
 
 
 # Funcións que devolven datos do equipo (ruta do arquivo co nome de usuario,
-# directorio, sistema): o seu valor gardado non pasa ao arquivo de saída, porque
-# o NER non recoñece un nome pegado nunha ruta ("C:\\Users\\AnaPena\\...").
+# directorio, sistema): o seu valor gardado non pasa ao arquivo de saída.
+# O recoñecedor de rutas (`recognizers._RUTA_USUARIO`, 28/11/2026) xa tapa o
+# usuario de "C:\\Users\\AnaPena\\...", pero a ruta leva ademais cartafoles e
+# o nome do arquivo ("...\\Clientes\\Ana Pena\\[Expediente Pena.xlsx]"), que
+# poden ser nomes que o NER non ve pegados a "\\" e "[": decisión, seguir
+# baleirándoas (ese valor non é contido escrito pola persoa, é do equipo).
 _FUNCIONS_DO_EQUIPO = re.compile(r"\b(?:CELL|CELDA|INFO|INFORMACION|INFORMACIÓN)\s*\(", re.I)
 
 

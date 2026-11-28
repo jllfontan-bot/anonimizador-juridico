@@ -79,6 +79,7 @@ _ETIQUETA_REDACCION = {
     "TARXETA": "TARXETA",
     "REF_CATASTRAL": "REF_CATASTRAL",
     "SEGURIDADE_SOCIAL": "SEGURIDADE_SOCIAL",
+    "USUARIO": "USUARIO",  # usuario do equipo nunha ruta (C:\Users\<usuario>\...)
 }
 
 FORMATOS_CON_ESTRUTURA = (".docx", ".odt", ".pdf", *imaxes.FORMATOS, *follas_anonimizadas.FORMATOS)

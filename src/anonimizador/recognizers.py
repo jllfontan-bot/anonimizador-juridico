@@ -473,6 +473,34 @@ _PRAZA_DE_PERSOAL_RE = re.compile(
     re.IGNORECASE)
 
 
+# Ruta co nome de usuario do equipo: "C:\Users\AntiaVarela\...", "C:\Documents
+# and Settings\...", "/Users/.../", "/home/.../", "\\servidor\usuarios\...".
+# O NER non ve un nome pegado nunha ruta ("AntiaVarela"), e as rutas chegan
+# en calquera formato (rodapés de Word, o valor de CELL("filename") nunha
+# folla, unha ligazón file:///). Tápase SÓ o segmento do usuario (grupo
+# "numero"): o resto da ruta segue lexible. O usuario pode levar espazos
+# ("C:\Users\Antia Varela\...") se despois vén outro separador; sen
+# separador detrás, só ata o primeiro espazo.
+_SEGMENTO_RUTA = r'[^\s\\/"<>|:*?]+'
+_USUARIO_RUTA = (r"(?P<numero>" + _SEGMENTO_RUTA + r"(?:[ ]" + _SEGMENTO_RUTA + r"){0,3}(?=[\\/])"
+                 r"|" + _SEGMENTO_RUTA + r")")
+_RUTA_USUARIO = re.compile(
+    r"(?:"
+    # Windows: unidade + Users/Documents and Settings (tamén con "/" e "\\" dobre)
+    r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]+(?i:users|usuarios|usuaris|documents[ ]and[ ]settings)[\\/]+"
+    # Recurso de rede: \\servidor\usuarios\<usuario> (ou smb://, file://)
+    r"|(?:\\\\|(?i:smb|file)://)[^\s\\/]+[\\/]+(?i:usuarios|users|homes?|perfiles|profiles|usuaris)[\\/]+"
+    # macOS e Linux: /Users/<usuario>, /home/<usuario> (non dentro dun URL: "example.com/home/")
+    r"|(?<![\w.~-])/(?:Users|home)/"
+    r")" + _USUARIO_RUTA
+)
+# Perfís que non son de ninguén.
+_USUARIOS_XENERICOS = frozenset({"public", "default", "default user", "all users", "shared", "público",
+                                 "acceso público"})
+# Puntuación de fin de frase pegada ao usuario sen separador detrás.
+_PUNTUACION_FINAL_RUTA = ".,;:)]}'’”»"
+
+
 def _e_referencia_xeografica(texto: str, match) -> bool:
     if _LUGAR_EN_PROSA_RE.match(match.group()) or _PRAZA_DE_PERSOAL_RE.match(match.group()):
         return True
@@ -482,6 +510,9 @@ def _e_referencia_xeografica(texto: str, match) -> bool:
 
 
 _PATRONS = (
+    # A ruta primeiro: o usuario ("bsalcedo", "antia.varela@empresa") enteiro,
+    # antes de que outro patrón colla só un anaco del.
+    ("USUARIO", _RUTA_USUARIO),
     ("DNI_NIE", _DNI),
     ("DNI_NIE", _NIE),
     # Os documentos con etiqueta ("pasaporte", "representante") ANTES ca o
@@ -541,6 +572,11 @@ def detectar(texto: str) -> list[Entidade]:
             else:
                 inicio, fin = match.span()
                 texto_capturado = match.group()
+            if etiqueta == "USUARIO":
+                texto_capturado = texto_capturado.rstrip(_PUNTUACION_FINAL_RUTA)
+                fin = inicio + len(texto_capturado)
+                if not texto_capturado or texto_capturado.lower() in _USUARIOS_XENERICOS:
+                    continue
 
             if any(ocupado[inicio:fin]):
                 continue
