@@ -913,7 +913,13 @@ def cargar_pdf_estruturado(ruta: str | None, documento: "fitz.Document | None" =
     pásase por `_preparar_documento` (contido oculto, anotacións,
     formularios, sinaturas -- ver alí). `documento` (en vez de `ruta`): un
     PDF xa aberto en memoria, ex. o que `imaxes.py` constrúe dunha imaxe."""
-    documento, sinaturas = _preparar_documento(documento if documento is not None else fitz.open(ruta))
+    if documento is None:
+        # Enteiro en memoria: cun PDF aberto dende disco, Windows non deixa
+        # mover nin borrar o orixinal mentres o contexto siga vivo (un ciclo
+        # de referencias alóngao ata que pasa o recolledor de lixo).
+        with open(ruta, "rb") as ficheiro:
+            documento = fitz.open(stream=ficheiro.read(), filetype="pdf")
+    documento, sinaturas = _preparar_documento(documento)
     paxinas = []
     papeis_herdados = None  # papeis das columnas dunha táboa que pode continuar
     filas = 0

@@ -253,6 +253,38 @@ class TestPdfEscaneadoConservaFormato(unittest.TestCase):
         self.assertNotIn("30014811", texto_reocr)
 
 
+class TestOrixinalNonQuedaAberto(unittest.TestCase):
+    """En Windows, mentres o programa teña aberto o PDF orixinal non se pode
+    mover nin borrar: o documento ten que lerse enteiro en memoria."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_o_documento_cargado_non_depende_do_ficheiro(self):
+        entrada = self.dir / "escrito.pdf"
+        _crear_pdf_con_texto(entrada, ["Primeira paxina do escrito.", "Segunda paxina do escrito."])
+        texto, contexto = cargar_pdf_estruturado(str(entrada))
+        entrada.write_bytes(b"")  # o orixinal cambia mentres o contexto segue vivo
+        saida = self.dir / "escrito.anonimizado.pdf"
+
+        gardar_pdf_estruturado(contexto, texto, str(saida), [])
+
+        self.assertIn("Segunda paxina do escrito.", _texto_completo(saida))
+
+    def test_o_orixinal_pode_moverse_co_documento_cargado(self):
+        entrada = self.dir / "escrito.pdf"
+        _crear_pdf_con_texto(entrada, ["Escrito de proba."])
+        _texto, contexto = cargar_pdf_estruturado(str(entrada))  # coma na revisión web
+
+        entrada.replace(self.dir / "movido.pdf")  # en Windows, co PDF aberto: WinError 32
+
+        self.assertEqual(len(contexto["documento"]), 1)
+
+
 class TestPdfEnZip(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
