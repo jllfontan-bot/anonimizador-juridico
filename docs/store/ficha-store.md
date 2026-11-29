@@ -51,7 +51,7 @@ QUÉ HACE
 • Detecta personas y más de quince tipos de identificador: DNI/NIE, pasaporte, teléfono, correo, dirección, matrícula, IBAN, tarjeta, número de la Seguridad Social, referencia catastral, número de colegiado, CSV, números de referencia y de expediente, N.R.P., y el nombre de usuario en las rutas de archivo (C:\Users\…).
 • Da a cada persona un código estable, el mismo en todos los documentos de un caso. Dos nombres iguales sin un DNI que lo confirme nunca se fusionan: se tratan como personas distintas y el programa avisa del posible homónimo.
 • Revisa también el nombre del archivo, para que no deje a la vista la identidad que el contenido ya tapa.
-• Si lo pides, guarda además una copia en Markdown (.md) del texto ya anonimizado, con sus títulos, listas, tablas y páginas, lista para leerla con otras herramientas sin convertirla.
+• Si lo pides, guarda además una copia en Markdown (.md) del texto ya anonimizado, con sus títulos, listas, tablas y páginas (de las hojas de cálculo, también lo que está oculto), lista para leerla con otras herramientas sin convertirla.
 • No anonimiza a jueces, magistrados, letrados de la Administración de Justicia ni médicos forenses que actúan en su función (criterio de la AEPD), y los lista aparte para que compruebes la exención.
 
 REVISIÓN HUMANA Y AVISOS
@@ -138,7 +138,7 @@ QUE FAI
 • Detecta persoas e máis de quince tipos de identificador: DNI/NIE, pasaporte, teléfono, correo, enderezo, matrícula, IBAN, tarxeta, número da Seguridade Social, referencia catastral, número de colexiado, CSV, números de referencia e de expediente, N.R.P., e o nome de usuario nas rutas de ficheiro (C:\Users\…).
 • Dá a cada persoa un código estable, o mesmo en todos os documentos dun caso. Dous nomes iguais sen un DNI que o confirme nunca se fusionan: trátanse como persoas distintas e o programa avisa do posible homónimo.
 • Revisa tamén o nome do ficheiro, para que non deixe á vista a identidade que o contido xa tapa.
-• Se o pides, garda ademais unha copia en Markdown (.md) do texto xa anonimizado, cos seus títulos, listas, táboas e páxinas, lista para lela con outras ferramentas sen convertela.
+• Se o pides, garda ademais unha copia en Markdown (.md) do texto xa anonimizado, cos seus títulos, listas, táboas e páxinas (das follas de cálculo, tamén o que está agochado), lista para lela con outras ferramentas sen convertela.
 • Non anonimiza xuíces, maxistrados, letrados da Administración de Xustiza nin médicos forenses que actúan na súa función (criterio da AEPD), e lístaos á parte para que comprobes a exención.
 
 REVISIÓN HUMANA E AVISOS
