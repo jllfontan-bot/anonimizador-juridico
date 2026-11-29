@@ -502,6 +502,10 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
    | Palabras clave (comprobar) | 112 / 199 | 109 / 183 (o 16/11 as de es-ES estaban baleiras) |
 
    Sen cambios: nome, descrición curta, prezo, propiedades e URL, clasificación por idade, termos de licenza, capturas e pés, xustificación de `runFullTrust` e notas de certificación. A captura «Acerca de» do Reductor amosa a versión 1.2.0 (rexenerala é opcional). O apartado «Antes de enviar» da ficha do Reductor está desfasado (fala da 1.1.0): non seguilo. Gardar **sen enviar**.
+5 bis. [x] **Borradores en Partner Center (29/11, feitos por Claude no Chrome do usuario; o usuario subiu os `.msix`)**, gardados **sen enviar**:
+   - Anonimizador, **envío 6**: `Anonimizador-juridico-1.2.0.0-x64.msix` «Validated» (o 1.1.2.0 quitado); fichas es-ES e gl-ES coa descrición, novidades e características do repo (comprobadas ao reabrir: lonxitudes iguais ás da ficha); palabras clave xa correctas. **Achado:** a descrición es-ES publicada o 16/11 era só unha frase («Avisos de posibles fugas…»); este envío corríxea.
+   - Reductor, **envío 4** (o borrador aberto o 24/11): `Conversor-archivos-IA-1.3.0.0-x64.msix` «Validated» (o 1.2.0.0 quitado); fichas es-ES e gl-ES do repo (as características publicadas aínda nomeaban o Anonimizador); **palabras clave es-ES postas** (estaban baleiras).
+   - Aviso `runFullTrust` coma sempre. Capturas sen cambios (a «Acerca de» do Reductor amosa a 1.2.0; opcional).
 6. [ ] **H6 a**, só afecta ao Reductor (é o único texto enlazado pola Store que cambia: as súas condicións): o mesmo día e xusto antes de premer «Enviar» (co **si** do usuario), levar a `main` o commit etiquetado (`git push origin <commit-final>:main`). Abrir en GitHub as condicións do Reductor e comprobar a data 28/11/2026 e o parágrafo das follas. Se o Anonimizador se envía antes, non subir aínda a `main`.
 7. [ ] (Usuario) Enviar a certificación (os dous ou de un en un). Se se rexeita, corrixir e reenviar axiña.
 8. [ ] Despois: anotar aquí o envío e, ao publicarse, a data para Joinup.
