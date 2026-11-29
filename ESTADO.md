@@ -464,7 +464,7 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 2. [x] Versións: 1.2.0 e 1.3.0.
 3. [x] Fuga das notas ao pé dos `.docx`: corrección fusionada.
 4. [x] ⚖️ **H5** — decidido polo usuario o 29/11: **informar** agora na ficha do Anonimizador (frase da 4.3 engadida na descrición, l. 54 es e l. 141 gl: «de las hojas de cálculo, también lo que está oculto» / «das follas de cálculo, tamén o que está agochado»; non vai no paquete); que o programa pregunte ou marque no `.md` o agochado, para a seguinte versión. Texto orixinal do punto: o agochado dunha folla vai á vista no `.md`. ¿Abonda con informar, debe preguntar o programa ou marcar no `.md` o que estaba agochado? A ficha e as condicións do Anonimizador non o din (frase proposta, sen aplicar, na 4.3 da valoración).
-5. [ ] ⚖️ **Diferenza B**, cambio **[28/11]** (apartado 3 das condicións do Reductor): o texto aprobouno o usuario o 15/11, pero este cambio **sen revisión de avogado**. Decidir se se envía así.
+5. [x] ⚖️ **Diferenza B** — decidido polo usuario o 29/11: **envíase así** (o texto do 15/11 xa non sería certo coa 1.3.0); se o avogado pide retoques, publícanse en `main` sen esperar a outra versión. Texto orixinal do punto:, cambio **[28/11]** (apartado 3 das condicións do Reductor): o texto aprobouno o usuario o 15/11, pero este cambio **sen revisión de avogado**. Decidir se se envía así.
 6. [x] **H7** (28/11): o Reductor amosa textos propios (`follas.aviso_md.agochado` e `.filtros`: no `.md` o agochado vese), con test; o Anonimizador non cambia. Corrixido tamén o docstring de `conversor.convertir`. **Falta levalo ao repositorio novo do Reductor**, copiado desde `1fd87f3`.
 
 ### Pasos do envío
