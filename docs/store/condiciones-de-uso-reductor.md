@@ -1,5 +1,7 @@
 # Condiciones de uso — Reductor de tokens
 
+*Desde la versión 1.4.0, las condiciones de uso vigentes del Reductor de tokens están en https://github.com/jllfontan-bot/reductor-de-tokens/blob/main/docs/store/condiciones-de-uso-reductor.md. Este texto sigue aplicándose a las versiones hasta la 1.3.0.*
+
 *[Versión en galego más abajo.](#condicións-de-uso--reductor-de-tokens)*
 
 **Última actualización:** 28 de noviembre de 2026
@@ -61,6 +63,8 @@ Cualquier cambio de estas condiciones se publicará en esta misma dirección, co
 ---
 
 # Condicións de uso — Reductor de tokens
+
+*Desde a versión 1.4.0, as condicións de uso vixentes do Reductor de tokens están en https://github.com/jllfontan-bot/reductor-de-tokens/blob/main/docs/store/condiciones-de-uso-reductor.md. Este texto segue aplicándose ás versións ata a 1.3.0.*
 
 **Última actualización:** 28 de novembro de 2026
 **Desenvolvedor:** José Luis López Fontán (desenvolvedor particular). Aplicación gratuíta, sen ánimo de lucro.

@@ -1,5 +1,7 @@
 # Política de privacidad — Reductor de tokens (aplicación de escritorio)
 
+*Desde la versión 1.4.0, la política de privacidad vigente del Reductor de tokens está en https://github.com/jllfontan-bot/reductor-de-tokens/blob/main/docs/store/politica-privacidad-conversor.md. Este texto sigue aplicándose a las versiones hasta la 1.3.0.*
+
 *[Versión en galego más abajo.](#política-de-privacidade--reductor-de-tokens-aplicación-de-escritorio)*
 
 **Última actualización:** 15 de noviembre de 2026
@@ -63,6 +65,8 @@ Cualquier cambio de esta política se publicará en esta misma dirección, con s
 ---
 
 # Política de privacidade — Reductor de tokens (aplicación de escritorio)
+
+*Desde a versión 1.4.0, a política de privacidade vixente do Reductor de tokens está en https://github.com/jllfontan-bot/reductor-de-tokens/blob/main/docs/store/politica-privacidad-conversor.md. Este texto segue aplicándose ás versións ata a 1.3.0.*
 
 **Última actualización:** 15 de novembro de 2026
 **Desenvolvedor:** José Luis López Fontán (desenvolvedor particular). Aplicación gratuíta e de código aberto (EUPL-1.2 ou AGPL-3.0), sen ánimo de lucro.
