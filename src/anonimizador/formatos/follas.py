@@ -9,8 +9,10 @@ Que entra e que non (ver `ESCONDITES.md`):
     (sen autor nin data) e, nas fórmulas, o valor que gardou o programa (se
     non o gardou, a fórmula).
   - Non entra: follas agochadas, filas e columnas agochadas (tamén as
-    agochadas polo filtro), metadatos do arquivo (autor, empresa,
-    propiedades...), imaxes, gráficos, ligazóns e formato das celas.
+    agochadas polo filtro), o que está pero non se ve (ancho ou alto case
+    cero, formato que non amosa nada, letra da cor do fondo, texto tapado ao
+    combinar celas: ver `visibilidade`), metadatos do arquivo (autor, empresa, propiedades...),
+    imaxes, gráficos, ligazóns e formato das celas.
   Cada cousa deixada fóra avísase en `Conversion.avisos`.
 
 Follas grandes (punto 5.6 do estudo): por riba de `max_filas`, avisa e, se
@@ -36,6 +38,7 @@ from ._comun import (
     t, taboa_ou_liñas, url_ligazon,
 )
 from .formato_numero import formatar as formatar_con_formato
+from .visibilidade import VisibilidadeOds, VisibilidadeXlsx
 
 FORMATOS = (".xlsx", ".ods", ".csv")
 MAX_FILAS = 500
@@ -172,19 +175,21 @@ def _ler_xlsx(ruta: str, avisos: list) -> list:
     # as que nunca se calcularon, coma as escritas por un script).
     con_valores = openpyxl.load_workbook(ruta, data_only=True)
     con_formulas = openpyxl.load_workbook(ruta)
+    visibilidade = VisibilidadeXlsx(con_formulas)
     follas = []
     for folla in con_formulas.worksheets:
         if folla.sheet_state != "visible":
             avisos.append(t("folla_oculta", nome=folla.title))
             continue
         valores = con_valores[folla.title]
-        columnas_ocultas = _columnas_ocultas_xlsx(folla)
+        columnas_ocultas = _columnas_ocultas_xlsx(folla) | visibilidade.columnas_sen_ancho(folla)
         filas, notas = [], []
-        n_filas_ocultas = 0
+        n_filas_ocultas = n_invisibles = 0
         for celas in folla.iter_rows():
             if not celas:
                 continue
-            if folla.row_dimensions[celas[0].row].hidden:
+            numero = celas[0].row
+            if folla.row_dimensions[numero].hidden or visibilidade.fila_sen_alto(folla, numero):
                 if any(c.value is not None for c in celas):
                     n_filas_ocultas += 1
                 continue
@@ -193,8 +198,12 @@ def _ler_xlsx(ruta: str, avisos: list) -> list:
                 if cela.column in columnas_ocultas:
                     continue
                 valor = valores[cela.coordinate].value
-                fila.append(_con_ligazon_xlsx(
-                    cela, _valor_xlsx(cela.value if valor is None else valor, cela.number_format)))
+                valor = cela.value if valor is None else valor
+                if visibilidade.cela_invisible(folla, cela, valor):
+                    n_invisibles += 1
+                    fila.append("")  # o comentario, se ten, si se ve
+                else:
+                    fila.append(_con_ligazon_xlsx(cela, _valor_xlsx(valor, cela.number_format)))
                 if cela.comment is not None and cela.comment.text:
                     notas.append((cela.coordinate, cela.comment.text))
             filas.append(fila)
@@ -204,6 +213,8 @@ def _ler_xlsx(ruta: str, avisos: list) -> list:
                                     for c in fila if c.column in columnas_ocultas):
             avisos.append(t("columnas_ocultas", nome=folla.title, n=len(
                 [c for c in columnas_ocultas if c <= folla.max_column])))
+        if n_invisibles:
+            avisos.append(t("celas_invisibles", nome=folla.title, n=n_invisibles))
         follas.append(_Folla(folla.title, filas, notas))
     return follas
 
@@ -229,6 +240,7 @@ def _follas_ocultas_ods(documento) -> set:
 def _ler_ods(ruta: str, avisos: list) -> list:
     documento = cargar_odf(ruta)
     estilos_ocultos = _follas_ocultas_ods(documento)
+    visibilidade = VisibilidadeOds(documento)
     follas = []
     for taboa in documento.spreadsheet.childNodes:
         if not _odf.e_elemento(taboa, TABLENS, "table"):
@@ -237,11 +249,13 @@ def _ler_ods(ruta: str, avisos: list) -> list:
         if taboa.getAttrNS(TABLENS, "style-name") in estilos_ocultos:
             avisos.append(t("folla_oculta", nome=nome))
             continue
-        lida = _odf.ler_taboa(taboa)
+        lida = _odf.ler_taboa(taboa, visibilidade)
         if lida.filas_ocultas:
             avisos.append(t("filas_ocultas", nome=nome, n=lida.filas_ocultas))
         if lida.columnas_ocultas:
             avisos.append(t("columnas_ocultas", nome=nome, n=lida.columnas_ocultas))
+        if lida.celas_invisibles:
+            avisos.append(t("celas_invisibles", nome=nome, n=lida.celas_invisibles))
         follas.append(_Folla(nome, lida.filas, lida.notas))
     return follas
 

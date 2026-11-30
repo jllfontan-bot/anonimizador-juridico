@@ -358,6 +358,30 @@ def _idioma_nas_plantillas():
     }
 
 
+def _e_erro_do_rexistro(e: Exception) -> bool:
+    """Un `RuntimeError` lanzado por `registry`: a súa mensaxe está escrita para
+    o usuario."""
+    if not isinstance(e, RuntimeError) or e.__traceback__ is None:
+        return False
+    *_, (marco, _linha) = traceback.walk_tb(e.__traceback__)
+    return marco.f_globals.get("__name__") == RexistroCorrespondencias.__module__
+
+
+@app.errorhandler(RuntimeError)
+def _rexistro_que_non_abre(e):
+    """O rexistro non se pode abrir (formato máis novo, clave que non está no
+    chaveiro...): a páxina de inicio coa súa explicación, non un erro 500.
+    Só os `RuntimeError` lanzados por `registry`: os doutras librarías (PyMuPDF
+    tamén os usa) seguen sendo un fallo. As pantallas con formulario propio
+    (reversión, listados, contrasinal) captúranos elas."""
+    if not _e_erro_do_rexistro(e):
+        raise e
+    return _render_index(
+        rexistro_dir=request.values.get("rexistro") or request.values.get("rexistro_dir") or "",
+        erro=idioma.traducir_mensaxe(str(e)),
+    )
+
+
 @app.route("/idioma", methods=["POST"])
 def cambiar_idioma():
     """Selector da pantalla de inicio: garda a escolla e volve ao inicio."""
@@ -732,7 +756,8 @@ def _mensaxe_erro(e: Exception) -> str:
         return idioma.t(f"zip.motivo.{e.motivo}")
     if type(e).__name__ in _ERROS_FICHEIRO_DANADO:
         return idioma.t("web.ficheiro_danado")
-    return f"{type(e).__name__}: {idioma.traducir_mensaxe(str(e))}"
+    mensaxe = idioma.traducir_mensaxe(str(e))
+    return mensaxe if _e_erro_do_rexistro(e) else f"{type(e).__name__}: {mensaxe}"
 
 
 def _executar_traballo(traballo: dict) -> None:
@@ -765,7 +790,7 @@ def _executar_traballo(traballo: dict) -> None:
     except Exception as e:
         traceback.print_exc()
         traballo["estado"] = "erro"
-        traballo["erro"] = f"{type(e).__name__}: {idioma.traducir_mensaxe(str(e))}"
+        traballo["erro"] = _mensaxe_erro(e)
     finally:
         # Un fallo xeral non deixa temporais con documentos do zip.
         if zips is not None:
@@ -1177,7 +1202,7 @@ def reverter():
                 resultado = rexistro.reverter(
                     valores["codigo"], valores["motivo"], contrasinal, solicitante=getpass.getuser()
                 )
-            except (KeyError, ValueError) as e:
+            except (KeyError, ValueError, RuntimeError) as e:
                 erro = idioma.traducir_mensaxe(str(e))
 
     resposta = make_response(
@@ -1212,7 +1237,7 @@ def listar_correspondencias():
                     valores["motivo"], contrasinal, solicitante=getpass.getuser(),
                     desde=desde, limite=_FILAS_POR_PAXINA,
                 )
-            except (KeyError, ValueError) as e:
+            except (KeyError, ValueError, RuntimeError) as e:
                 erro = idioma.traducir_mensaxe(str(e))
 
     resposta = make_response(
@@ -1244,7 +1269,7 @@ def listar_correspondencias_pdf():
                 f"{motivo} | XERADO PDF CONFIDENCIAL", request.form.get("contrasinal", ""),
                 solicitante=getpass.getuser(),
             )
-        except (KeyError, ValueError) as e:
+        except (KeyError, ValueError, RuntimeError) as e:
             erro = idioma.traducir_mensaxe(str(e))
     if erro is not None:
         resposta = make_response(render_template(
@@ -1264,25 +1289,31 @@ def definir_contrasinal():
     rexistro_dir = request.values.get("rexistro", "./datos_rexistro").strip() or "./datos_rexistro"
     erro = None
     feito = False
+    rexistro = None
+    xa_existe = False
 
-    rexistro = _abrir_rexistro(rexistro_dir)
-    xa_existe = rexistro.ten_contrasinal_reversion()
-
-    if request.method == "POST":
-        rexistro_dir = request.form.get("rexistro", rexistro_dir).strip() or rexistro_dir
+    try:
         rexistro = _abrir_rexistro(rexistro_dir)
         xa_existe = rexistro.ten_contrasinal_reversion()
-        actual = request.form.get("actual", "")
-        nova = request.form.get("nova", "")
-        confirmacion = request.form.get("confirmacion", "")
-        if nova != confirmacion:
-            erro = idioma.t("web.contrasinais_distintas")
-        else:
-            try:
-                rexistro.definir_contrasinal_reversion(nova, actual=actual or None)
-                feito = True
-            except ValueError as e:
-                erro = idioma.traducir_mensaxe(str(e))
+
+        if request.method == "POST":
+            rexistro_dir = request.form.get("rexistro", rexistro_dir).strip() or rexistro_dir
+            rexistro = _abrir_rexistro(rexistro_dir)
+            xa_existe = rexistro.ten_contrasinal_reversion()
+            actual = request.form.get("actual", "")
+            nova = request.form.get("nova", "")
+            confirmacion = request.form.get("confirmacion", "")
+            if nova != confirmacion:
+                erro = idioma.t("web.contrasinais_distintas")
+            else:
+                try:
+                    rexistro.definir_contrasinal_reversion(nova, actual=actual or None)
+                    feito = True
+                except ValueError as e:
+                    erro = idioma.traducir_mensaxe(str(e))
+    except RuntimeError as e:
+        erro = idioma.traducir_mensaxe(str(e))
+        rexistro = None  # sen rexistro non hai formulario que ofrecer
 
     return render_template(
         "definir_contrasinal.html",
@@ -1290,7 +1321,8 @@ def definir_contrasinal():
         xa_existe=xa_existe,
         erro=erro,
         feito=feito,
-        orixe_clave=rexistro.orixe_clave,
+        non_abre=rexistro is None,
+        orixe_clave=rexistro and rexistro.orixe_clave,
     )
 
 

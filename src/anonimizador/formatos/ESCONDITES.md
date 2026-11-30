@@ -24,6 +24,7 @@ forma de marcar "isto estaba agochado". Os metadatos do arquivo non son contido 
 |---|---|---|
 | Follas agochadas e «moi agochadas» (`sheet_state`) | Fóra, con aviso | Anonimizar (ou borrar) tamén as follas agochadas do arquivo de saída |
 | Filas e columnas agochadas (incluídas as agochadas por un filtro) | Fóra, con aviso | Idem |
+| O que está pero non se ve: ancho ou alto case cero, formato que non amosa nada, letra da cor do fondo (ver abaixo) | Fóra, con aviso | Anonimizar e avisar |
 | Comentarios das celas (notas) | **Entran**, sen autor | Anonimizar o texto; o autor do comentario é un nome: borralo |
 | Comentarios «con fíos» (threaded, `xl/threadedComments`) e a lista de persoas (`persons`) | Non se len | Hai que borrar a lista de persoas e anonimizar os fíos |
 | Metadatos do documento (`docProps/core.xml`: creador, último en modificar, título, asunto, palabras clave, descrición; `app.xml`: empresa, xestor) | Non se len | Borrar |
@@ -70,12 +71,35 @@ e segue agochado no arquivo, pero na copia `.md` vai á vista.
 tamén as agochadas, xa anonimizadas). O `.csv` á parte das follas grandes **non se escribe**: a táboa vai
 enteira no `.md`, cun aviso. Sen anonimizar, segue este lector (`formatos.follas`), sen cambios.
 
+### O que está pero non se ve (.xlsx e .ods; achado N1, 29/11/2026)
+
+`visibilidade.py` conta isto coma agochado nos dous modos. Sen anonimizar queda fóra do `.md`, con aviso;
+anonimizando trátase coma o resto do agochado (anonimízase, segue sen verse no arquivo de saída, vai no
+`.md` e súmase ao aviso «contido agochado»).
+
+| Caso | Regra |
+|---|---|
+| Columnas | Ancho menor ca 0,5 caracteres (`.xlsx`) ou 3 pt, uns 0,1 cm (`.ods`): coma unha columna agochada. Se non levan nada, non se avisa |
+| Filas | Alto menor ca 2 pt: coma unha fila agochada |
+| Formato de número | A sección que lle toca ao valor non amosa nada (`;;;`, `""`, `;-0` nun positivo, `;;;@` nun número). Un formato sen sección de texto non agocha o texto |
+| Cero agochado (`0;-0;;@`) | **Non conta**: é habitual en contabilidade e o 0 non leva datos |
+| Letra da cor do fondo | Diferenza de ata 16 por canle: branco (ou case) sen recheo, negro sobre negro... Tamén a cor que impón o formato (`[White]`) |
+| Letra branca sobre fondo doutra cor | Vese. Un recheo non liso (trama, degradado) cóntase coma visible |
+| Cabeceira dunha táboa de Excel con estilo (e toda ela nos estilos «Dark») | Vese: o fondo ponno o estilo da táboa |
+| Formato condicional | **Non se avalía**: míranse o estilo e o formato da cela |
+| Comentario dunha cela que non se ve | **Entra**: o comentario si se ve |
+| Texto ou comentario dunha cela tapada por unha combinación (achado N2) | `.ods`: coma o resto desta táboa (sen anonimizar, fóra e con aviso; anonimizando, no `.md` e no arquivo de saída, tapado, e súmase ao aviso). `.xlsx`: openpyxl descártao ao ler; non chega a ningunha saída |
+| Non se detecta | Parte do texto dunha cela con outra cor, letra diminuta, ancho ou alto 0 posto só coma valor por defecto da folla, texto tapado por imaxes ou formas, celas protexidas coa fórmula agochada |
+
+Un `.csv` non ten anchos, formatos nin cores: nada disto lle aplica.
+
 ## .ods
 
 | Escondite | Modo sen anonimizar | Para o modo anonimizado |
 |---|---|---|
 | Follas agochadas (estilo con `table:display="false"`) | Fóra, con aviso | Idem .xlsx |
 | Filas e columnas agochadas ou filtradas (`table:visibility`) | Fóra, con aviso | Idem |
+| O que está pero non se ve (a mesma táboa ca no `.xlsx`; o estilo pode vir da cela, da fila ou da columna) | Fóra, con aviso | Anonimizar e avisar |
 | Anotacións das celas (`office:annotation`) | **Entran**, sen autor nin data | Anonimizar o texto; borrar `dc:creator` e `dc:date` |
 | `meta.xml` (creador inicial, creador, datas, palabras clave, xerador) | Non se le | Borrar |
 | Texto de formas e gráficos (`draw:*`, `chart`) | Non se le | Anonimizar |

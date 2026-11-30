@@ -26,6 +26,8 @@ _TEXTOS = {
         "folla_oculta": "Hoja oculta omitida: «{nome}».",
         "filas_ocultas": "Hoja «{nome}»: {n} filas ocultas omitidas.",
         "columnas_ocultas": "Hoja «{nome}»: {n} columnas ocultas omitidas.",
+        "celas_invisibles": ("Hoja «{nome}»: {n} celda(s) con texto que no se ve (letra del color del fondo, "
+                             "formato que no muestra nada o texto tapado al combinar celdas) omitida(s)."),
         "folla_grande": ("La hoja «{nome}» tiene {n} filas (más de {max}): una tabla Markdown tan "
                          "grande gasta muchos tokens; conviene dejarla en un .csv aparte."),
         "folla_a_csv": ("Hoja de {n} filas y {m} columnas, guardada aparte en «{ficheiro}» "
@@ -54,6 +56,8 @@ _TEXTOS = {
         "folla_oculta": "Folla agochada omitida: «{nome}».",
         "filas_ocultas": "Folla «{nome}»: {n} filas agochadas omitidas.",
         "columnas_ocultas": "Folla «{nome}»: {n} columnas agochadas omitidas.",
+        "celas_invisibles": ("Folla «{nome}»: {n} cela(s) con texto que non se ve (letra da cor do fondo, "
+                             "formato que non amosa nada ou texto tapado ao combinar celas) omitida(s)."),
         "folla_grande": ("A folla «{nome}» ten {n} filas (máis de {max}): unha táboa Markdown tan "
                          "grande gasta moitos tokens; convén deixala nun .csv á parte."),
         "folla_a_csv": ("Folla de {n} filas e {m} columnas, gardada á parte en «{ficheiro}» "

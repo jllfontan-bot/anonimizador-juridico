@@ -10,6 +10,7 @@
   {{ t("contrasinal.importante")|safe }}
 </div>
 
+{% if not non_abre %}
 <form method="post" action="{{ url_for('definir_contrasinal') }}">
   <input type="hidden" name="rexistro" value="{{ rexistro_dir }}">
   {% if xa_existe %}
@@ -28,6 +29,7 @@
   </div>
   <button type="submit">{{ t("contrasinal.cambiar") if xa_existe else t("contrasinal.definir") }}</button>
 </form>
+{% endif %}
 
 {% if erro %}
 <div class="erro" style="margin-top:20px;">{{ erro }}</div>

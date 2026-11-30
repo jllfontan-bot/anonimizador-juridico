@@ -43,10 +43,12 @@ import tempfile
 import unicodedata
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import cv2
 import fitz  # PyMuPDF
 import numpy as np
+import pytesseract
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -713,6 +715,53 @@ def _debuxar_texto_vectorial(pagina, texto: str, rect, tamano: int = 30) -> None
         forma.commit()
 
 
+def _debuxar_nun_so_camiño(pagina, texto: str, rect, tamano: int = 30) -> None:
+    """Coma `_debuxar_texto_vectorial`, pero TODO `texto` nun único camiño
+    con moitos segmentos: así saen as palabras (ou liñas enteiras) dos PDF
+    impresos con PDFium e de moitos certificados e programas de deseño."""
+    documento_aux = fitz.open()
+    pagina_aux = documento_aux.new_page(width=pagina.rect.width, height=pagina.rect.height)
+    _debuxar_texto_vectorial(pagina_aux, texto, rect, tamano)
+    forma = pagina.new_shape()
+    for debuxo in pagina_aux.get_drawings():
+        for elemento in debuxo["items"]:
+            if elemento[0] == "l":
+                forma.draw_line(elemento[1], elemento[2])
+            elif elemento[0] == "qu":
+                q = elemento[1]
+                forma.draw_polyline([q.ul, q.ur, q.lr, q.ll, q.ul])
+            else:
+                forma.draw_rect(elemento[1])
+    forma.finish(color=None, fill=(0, 0, 0), even_odd=True, closePath=False)
+    forma.commit()
+    documento_aux.close()
+
+
+def _debuxar_contornos_reais(pagina, texto: str, punto, tamano: float, fonte: str = "hebo") -> None:
+    """`texto` cos contornos de verdade dos glifos (curvas, poucos segmentos),
+    nun único camiño recheo."""
+    documento_aux = fitz.open()
+    pagina_aux = documento_aux.new_page(width=pagina.rect.width, height=pagina.rect.height)
+    pagina_aux.insert_text(punto, texto, fontsize=tamano, fontname=fonte)
+    svg = fitz.open(stream=pagina_aux.get_svg_image(text_as_path=True).encode(), filetype="svg")
+    trazado = fitz.open("pdf", svg.convert_to_pdf())
+    forma = pagina.new_shape()
+    for debuxo in trazado[0].get_drawings():
+        for elemento in debuxo["items"]:
+            if elemento[0] == "l":
+                forma.draw_line(elemento[1], elemento[2])
+            elif elemento[0] == "c":
+                forma.draw_bezier(*elemento[1:5])
+            elif elemento[0] == "qu":
+                forma.draw_quad(elemento[1])
+            else:
+                forma.draw_rect(elemento[1])
+    forma.finish(color=None, fill=(0, 0, 0), even_odd=True, closePath=False)
+    forma.commit()
+    for aberto in (trazado, svg, documento_aux):
+        aberto.close()
+
+
 def _trazos_negros(ruta) -> list:
     with fitz.open(str(ruta)) as doc:
         return [
@@ -733,6 +782,181 @@ class TestA25TrazosVectoriais(_Base):
 
         self.assertEqual(_trazos_negros(saida), [], "quedan os trazos do nome no ficheiro")
         self._sen_datos_no_ocr(saida)
+
+    def test_cada_palabra_nun_so_camiño_lese_e_desaparece(self):
+        """Fuga atopada o 30/11/2026 (certificado impreso con PDFium): cada
+        palabra era UN camiño ancho, non contaba como "trazo pequeno" e, ao
+        haber algo de texto nativo, non se facía OCR: saía todo á vista."""
+        documento = fitz.open()
+        pagina = documento.new_page()
+        pagina.insert_text((72, 60), BASE, fontsize=11)
+        for palabra, x0, x1 in (("Juan", 60, 140), ("Perez", 152, 252), ("Garcia", 264, 384)):
+            _debuxar_nun_so_camiño(pagina, palabra, fitz.Rect(x0, 100, x1, 126))
+        self.assertTrue(
+            all(len(d["items"]) >= 30 and d["rect"].width > 40 for d in pagina.get_drawings()),
+            "a proba precisa un camiño ancho e complexo por palabra",
+        )
+        saida = self._procesar(documento, "palabra_camiño")
+
+        self.assertEqual(_trazos_negros(saida), [], "quedan os trazos do nome no ficheiro")
+        self._sen_datos_no_ocr(saida)
+        # o resto da páxina segue á vista (agora coma imaxe)
+        self.assertIn("expediente judicial", _normalizar(_ocr_saida(saida)))
+
+    def test_liña_enteira_nun_so_camiño_non_deixa_o_dato_no_ficheiro(self):
+        """O dato é só un anaco dun camiño máis ancho: tapalo cun recadro
+        non chega, o camiño enteiro seguiría dentro do ficheiro."""
+        documento = fitz.open()
+        pagina = documento.new_page()
+        pagina.insert_text((72, 60), BASE, fontsize=11)
+        _debuxar_nun_so_camiño(
+            pagina, "El demandante Juan Perez Garcia comparece hoy", fitz.Rect(40, 100, 540, 122), tamano=22,
+        )
+        saida = self._procesar(documento, "liña_camiño")
+
+        self.assertEqual(_trazos_negros(saida), [], "queda o camiño co nome no ficheiro")
+        self._sen_datos_no_ocr(saida)
+        # o resto da liña segue á vista (non se perde a frase enteira)
+        self.assertIn("comparece", _normalizar(_ocr_saida(saida)))
+
+    def test_texto_nativo_pegado_non_impide_ler_as_palabras_en_trazos(self):
+        """O selo da sinatura (texto nativo) xunto ás palabras debuxadas non
+        pode facer que a zona se tome por unha táboa e quede sen OCR."""
+        documento = fitz.open()
+        pagina = documento.new_page()
+        pagina.insert_text((62, 97), "firmado por el jefe de servicio", fontsize=9)
+        for palabra, x0, x1 in (("Juan", 60, 140), ("Perez", 152, 252), ("Garcia", 264, 384)):
+            _debuxar_nun_so_camiño(pagina, palabra, fitz.Rect(x0, 100, x1, 126))
+        saida = self._procesar(documento, "selo_pegado")
+
+        self.assertEqual(_trazos_negros(saida), [], "quedan os trazos do nome no ficheiro")
+        self._sen_datos_no_ocr(saida)
+
+    def test_paxina_xirada_con_liña_nun_so_camiño(self):
+        documento = fitz.open()
+        pagina = documento.new_page()
+        pagina.insert_text((72, 60), BASE, fontsize=11)
+        _debuxar_nun_so_camiño(
+            pagina, "El demandante Juan Perez Garcia comparece hoy", fitz.Rect(40, 100, 540, 122), tamano=22,
+        )
+        pagina.set_rotation(90)
+        saida = self._procesar(documento, "liña_xirada")
+
+        self.assertEqual(_trazos_negros(saida), [], "queda o camiño co nome no ficheiro")
+        with fitz.open(str(saida)) as doc:
+            self.assertEqual(doc[0].rotation, 90)
+            doc[0].set_rotation(0)
+            pix = doc[0].get_pixmap(dpi=200)
+        lido = _normalizar(pytesseract.image_to_string(Image.open(io.BytesIO(pix.tobytes("png"))), lang="spa"))
+        self.assertNotIn("perez", lido)
+        self.assertIn("comparece", lido)
+
+    def test_nome_en_letra_grande_en_trazos_lese_e_desaparece(self):
+        """Palabras de máis de 40 puntos de alto e con menos de 100
+        segmentos (un titular): non se detectaban."""
+        documento = fitz.open()
+        pagina = documento.new_page()
+        pagina.insert_text((72, 60), BASE, fontsize=11)
+        x = 40
+        for palabra in ("Juan", "Perez", "Garcia"):
+            _debuxar_contornos_reais(pagina, palabra, (x, 200), 64)
+            x += fitz.get_text_length(palabra, fontname="hebo", fontsize=64) + 18
+        debuxos = pagina.get_drawings()
+        self.assertTrue(
+            all(d["rect"].height > 40 and len(d["items"]) < 100 for d in debuxos),
+            "a proba precisa palabras altas e con poucos segmentos",
+        )
+        saida = self._procesar(documento, "letra_grande")
+
+        self.assertEqual(_trazos_negros(saida), [], "quedan os trazos do nome no ficheiro")
+        self._sen_datos_no_ocr(saida)
+
+    def test_na_paxina_convertida_en_imaxe_non_asoma_o_texto_nativo_recortado(self):
+        """O recadro dun dato vai recortado polas liñas veciñas: o que
+        sobresae das súas letras non pode quedar pintado na imaxe."""
+        from anonimizador.pdf_estrutura import _substituir_paxina_por_imaxe
+
+        with fitz.open() as documento:
+            pagina = documento.new_page()
+            pagina.insert_text((72, 100), "Gregorio", fontsize=40)
+            enteiro = fitz.Rect(pagina.get_text("words")[0][:4])
+            media = fitz.Rect(enteiro.x0, enteiro.y0, enteiro.x1, enteiro.y0 + enteiro.height / 2)
+            _substituir_paxina_por_imaxe(pagina, [media])
+
+            self.assertEqual(pagina.get_text().strip(), "")
+            pix = pagina.get_pixmap(clip=enteiro + (-3, -3, 3, 3), colorspace=fitz.csGRAY)
+            self.assertGreater(min(pix.samples), 200, "asoma parte das letras do dato")
+
+    def test_o_que_a_primeira_pasada_non_le_cólleo_a_segunda(self):
+        """Nun certificado, `--psm 6` saltaba un titular enteiro: un nome
+        impreso igual escaparíase."""
+        from anonimizador import pdf_estrutura
+
+        orixinal = pdf_estrutura._ler_render
+
+        def sen_o_nome(pix, config):
+            datos = orixinal(pix, config)
+            if config == pdf_estrutura._CONFIG_TESSERACT:
+                datos["text"] = [
+                    "" if _normalizar(t).strip() in ("juan", "perez", "garcia") else t for t in datos["text"]
+                ]
+            return datos
+
+        documento = fitz.open()
+        pagina = documento.new_page()
+        pagina.insert_text((72, 60), BASE, fontsize=11)
+        for palabra, x0, x1 in (("Juan", 60, 140), ("Perez", 152, 252), ("Garcia", 264, 384)):
+            _debuxar_nun_so_camiño(pagina, palabra, fitz.Rect(x0, 100, x1, 126))
+        with mock.patch.object(pdf_estrutura, "_ler_render", sen_o_nome):
+            saida = self._procesar(documento, "segunda_pasada")
+
+        self.assertEqual(_trazos_negros(saida), [], "quedan os trazos do nome no ficheiro")
+        self._sen_datos_no_ocr(saida)
+
+    def test_sen_palabras_debuxadas_non_hai_segunda_pasada(self):
+        from anonimizador import pdf_estrutura
+
+        orixinal = pdf_estrutura._ler_render
+        configs = []
+
+        def anotar(pix, config):
+            configs.append(config)
+            return orixinal(pix, config)
+
+        with fitz.open() as documento, mock.patch.object(pdf_estrutura, "_ler_render", anotar):
+            pagina = documento.new_page()
+            pagina.insert_text((72, 60), BASE, fontsize=11)
+            pagina.insert_image(fitz.Rect(60, 100, 535, 220), stream=_png_texto(_LIÑAS_DATOS))
+            pdf_estrutura._extraer_paxina(pagina)
+
+        self.assertTrue(configs)
+        self.assertNotIn(pdf_estrutura._CONFIG_SEGUNDA_PASADA, configs)
+
+    def test_a_segunda_pasada_non_parte_nin_repite_un_nome_lido_a_medias(self):
+        from anonimizador.pdf_estrutura import _engadir_segunda_pasada
+
+        def item(texto, x0, bloque):
+            return (texto, bloque, "1-1", (x0, 10, x0 + 40, 22), 0)
+
+        primeira = [(item("Juan", 10, ("ocr", 0, 1)), 95.0)]
+        segunda = [(item("Juan", 11, ("ocr2", 0, 1)), 90.0), (item("Perez", 60, ("ocr2", 0, 1)), 90.0)]
+        self.assertEqual([i for i, _c in segunda], _engadir_segunda_pasada(primeira, segunda))
+        # o que xa se lera ben non se duplica
+        self.assertEqual([primeira[0][0]], _engadir_segunda_pasada(primeira, segunda[:1]))
+
+    def test_unha_raia_descontinua_non_conta_como_texto(self):
+        """Contrapeso: unha raia de puntos son moitos segmentos nun camiño
+        ancho, pero sen altura de letra: non é motivo para facer OCR."""
+        from anonimizador.pdf_estrutura import _zonas_con_trazos_densos
+
+        with fitz.open() as documento:
+            pagina = documento.new_page()
+            forma = pagina.new_shape()
+            for i in range(80):
+                forma.draw_line(fitz.Point(40 + 6 * i, 300), fitz.Point(43 + 6 * i, 300))
+            forma.finish(color=(0, 0, 0))
+            forma.commit()
+            self.assertEqual(_zonas_con_trazos_densos(pagina), [])
 
     def test_unha_raia_de_taboa_que_cruza_o_tachado_non_se_perde(self):
         """O contrapeso do arranxo anterior: eliminar TODO o que toque o

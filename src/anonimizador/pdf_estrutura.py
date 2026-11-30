@@ -43,7 +43,7 @@ import fitz  # PyMuPDF
 import numpy as np
 import pytesseract
 
-from . import sen_consola, taboas_pdf
+from . import idioma, sen_consola, sinaturas_manuscritas, taboas_pdf
 
 # Sen consolas que parpadeen en Windows (ver `sen_consola.py`).
 sen_consola.aplicar()
@@ -501,19 +501,88 @@ def progreso_paxinas(callback):
         _PROGRESO_PAXINAS.reset(token)
 
 
-def _ocr_do_render(pagina: "fitz.Page", matriz: "fitz.Matrix", clip) -> tuple:
-    pix = pagina.get_pixmap(matrix=matriz, clip=clip)
-    if pix.width < 2 or pix.height < 2:
-        return None, None
+# Segunda pasada (30/11/2026) nas páxinas con palabras debuxadas: con
+# `--psm 6` algúns titulares de certificado quedaban sen ler (un nome
+# impreso igual escaparíase). `--psm 11` busca texto solto por toda a imaxe.
+_CONFIG_SEGUNDA_PASADA = "--oem 1 --psm 11"
+
+
+def _ler_render(pix: "fitz.Pixmap", config: str) -> dict:
     imaxe_proc = _preprocesar(Image.frombytes("RGB", (pix.width, pix.height), pix.samples))
-    return pix, pytesseract.image_to_data(
-        imaxe_proc, lang=_idioma_dispoñible(), config=_CONFIG_TESSERACT,
+    return pytesseract.image_to_data(
+        imaxe_proc, lang=_idioma_dispoñible(), config=config,
         output_type=Output.DICT, timeout=_TIMEOUT_OCR_PAXINA,
     )
 
 
+def _ocr_do_render(pagina: "fitz.Page", matriz: "fitz.Matrix", clip) -> tuple:
+    pix = pagina.get_pixmap(matrix=matriz, clip=clip)
+    if pix.width < 2 or pix.height < 2:
+        return None, None
+    return pix, _ler_render(pix, _CONFIG_TESSERACT)
+
+
+def _items_de_datos(pagina: "fitz.Page", pix: "fitz.Pixmap", matriz: "fitz.Matrix", datos: dict,
+                    rotacion: int, bloque: tuple, confianza_minima: float) -> list:
+    """[(item, confianza)] a partir da saída de `image_to_data`."""
+    items = []
+    for i in range(len(datos["text"])):
+        texto = datos["text"][i].strip()
+        if not texto:
+            continue
+        try:
+            confianza = float(datos["conf"][i])
+        except (TypeError, ValueError):
+            confianza = None
+        if confianza is not None and confianza < confianza_minima:
+            continue
+        x0px, y0px = datos["left"][i], datos["top"][i]
+        x1px, y1px = x0px + datos["width"][i], y0px + datos["height"][i]
+        rect = _rect_pixmap_a_paxina(pagina, pix, matriz, x0px, y0px, x1px, y1px)
+        item = (
+            texto, (*bloque, datos["block_num"][i]),
+            f"{datos['par_num'][i]}-{datos['line_num'][i]}", tuple(rect), rotacion,
+        )
+        items.append((item, confianza))
+    return items
+
+
+def _engadir_segunda_pasada(primeira: list, segunda: list) -> list:
+    """Xunta as dúas lecturas ([(item, confianza)]). Da segunda só entran as
+    liñas con algunha palabra que a primeira non lera con confianza, e entran
+    ENTEIRAS (un nome lido a medias partiríase en dous anacos); as palabras
+    da primeira que esa liña repite quítanse."""
+    fiables = [
+        fitz.Rect(item[3]) for item, confianza in primeira
+        if confianza is None or confianza >= _CONFIANZA_OCR_MINIMA
+    ]
+
+    def nova(item) -> bool:
+        rect = fitz.Rect(item[3])
+        return (
+            sum(c.isalnum() for c in item[0]) >= _LONGO_PALABRA_FIABLE
+            and not any(_area(rect & f) >= _SOLAPE_DUPLICADO * _area(rect) for f in fiables)
+        )
+
+    engadidas = []
+    for liña in _por_liñas([item for item, _confianza in segunda]):
+        if any(nova(item) for item in liña):
+            engadidas.extend(liña)
+
+    def repetida(item) -> bool:
+        rect, clave = fitz.Rect(item[3]), _clave_comparacion(item[0])
+        for outra in engadidas:
+            r = fitz.Rect(outra[3])
+            menor = min(_area(rect), _area(r))
+            if _clave_comparacion(outra[0]) == clave and menor > 0 and _area(rect & r) >= _SOLAPE_DUPLICADO * menor:
+                return True
+        return False
+
+    return [item for item, _confianza in primeira if not repetida(item)] + engadidas
+
+
 def _items_ocr(pagina: "fitz.Page", zona: "fitz.Rect | None" = None, id_zona: int = 0,
-               confianza_minima: float = 0) -> list:
+               confianza_minima: float = 0, segunda_pasada: bool = False) -> list:
     """OCR (Tesseract, `image_to_data`, con coordenadas de cada palabra)
     do render da páxina enteira ou só de `zona` (coordenadas SEN rotar).
     Devolve items coma os de `_items_nativos`, xa en coordenadas SEN rotar
@@ -569,24 +638,15 @@ def _items_ocr(pagina: "fitz.Page", zona: "fitz.Rect | None" = None, id_zona: in
     # a rotación visual da páxina (0 se non ten /Rotate) máis o xiro que
     # tivemos que darlle ao render para poder lelo.
     rotacion = (_rotacion_visual(pagina) + xiro) % 360
-    items = []
-    for i in range(len(datos["text"])):
-        texto = datos["text"][i].strip()
-        if not texto:
-            continue
-        try:
-            if float(datos["conf"][i]) < confianza_minima:
-                continue
-        except (TypeError, ValueError):
-            pass
-        x0px, y0px = datos["left"][i], datos["top"][i]
-        x1px, y1px = x0px + datos["width"][i], y0px + datos["height"][i]
-        rect = _rect_pixmap_a_paxina(pagina, pix, matriz, x0px, y0px, x1px, y1px)
-        items.append((
-            texto, ("ocr", id_zona, datos["block_num"][i]),
-            f"{datos['par_num'][i]}-{datos['line_num'][i]}", tuple(rect), rotacion,
-        ))
-    return items
+    primeira = _items_de_datos(pagina, pix, matriz, datos, rotacion, ("ocr", id_zona), confianza_minima)
+    if not segunda_pasada:
+        return [item for item, _confianza in primeira]
+    # Sobre o mesmo render (e o mesmo xiro) ca a primeira.
+    segunda = _items_de_datos(
+        pagina, pix, matriz, _ler_render(pix, _CONFIG_SEGUNDA_PASADA), rotacion,
+        ("ocr2", id_zona), _CONFIANZA_OCR_MINIMA,
+    )
+    return _engadir_segunda_pasada(primeira, segunda)
 
 
 # Fuga atopada nunha auditoría (A4): unha páxina con texto nativo abondo
@@ -697,10 +757,74 @@ def _grupos_de_trazos(pequenos: list) -> list:
     return grupos
 
 
-def _zonas_con_trazos_densos(pagina: "fitz.Page") -> list:
+# Fuga grave atopada o 30/11/2026 (certificado impreso con PDFium): cada
+# palabra, ou unha liña enteira, era UN SÓ camiño con moitos segmentos.
+# Máis ancho ca `_TRAZO_PEQUENO_LADO` non contaba coma trazo, os que si
+# eran pequenos non chegaban a `_TRAZOS_DENSOS_MINIMOS`, e coma a páxina
+# tiña algo de texto nativo (o selo da sinatura) tampouco se facía OCR
+# enteiro: o nome e o DNI saían á vista sen ningún aviso. Un camiño
+# RECHEO con moitos segmentos rectos ou curvos trátase coma texto: o
+# contorno das letras vai recheo, e as raias e reixas de táboa son trazos
+# sen recheo ou rectángulos (que non contan).
+_CAMIÑO_TEXTO_SEGMENTOS_MINIMOS = 20  # unha palabra
+_CAMIÑO_TEXTO_ALTURA_MINIMA = 3.0  # puntos: por debaixo non é unha letra
+# Un nome en letra grande (o titular dun certificado) pasa dos 40 puntos de
+# alto e en Helvética grosa apenas ten 60 segmentos por palabra: cun linde
+# máis esixente non se detectaba e saía á vista.
+_CAMIÑO_LIÑA_ALTURA_MAXIMA = 120.0  # puntos: unha liña de letra de ata uns 160 puntos
+_CAMIÑO_BLOQUE_SEGMENTOS_MINIMOS = 100  # máis alto ca iso: letreiros e parágrafos
+_MARXE_CAMIÑO_TEXTO = 4  # puntos: xunta nunha zona as palabras veciñas
+
+
+def _camiños_de_texto(pagina: "fitz.Page", debuxos: list | None = None) -> list:
+    """Rectángulos (SEN rotar, recortados á área visible) dos camiños
+    vectoriais que, soíños, poden ser unha ou varias palabras."""
+    visible = _rect_visible_sen_rotar(pagina)
+    camiños = []
+    for debuxo in pagina.get_drawings() if debuxos is None else debuxos:
+        if "f" not in (debuxo.get("type") or ""):
+            continue
+        rect = fitz.Rect(debuxo["rect"]).normalize() & visible
+        if rect.is_empty or min(rect.width, rect.height) < _CAMIÑO_TEXTO_ALTURA_MINIMA:
+            continue
+        minimo = (
+            _CAMIÑO_TEXTO_SEGMENTOS_MINIMOS
+            if min(rect.width, rect.height) <= _CAMIÑO_LIÑA_ALTURA_MAXIMA
+            else _CAMIÑO_BLOQUE_SEGMENTOS_MINIMOS
+        )
+        if sum(1 for elemento in debuxo["items"] if elemento[0] in ("l", "c")) >= minimo:
+            camiños.append(fitz.Rect(rect))
+    return camiños
+
+
+def _unir_se_son_demasiadas(zonas: list) -> list:
+    """Moitos grupos pequenos espallados (un formulario cheo de iconas,
+    por exemplo) sairían máis caros en chamadas a Tesseract ca unha soa
+    pasada que os cubra a todos."""
+    if len(zonas) <= _ZONAS_DENSAS_MAXIMAS:
+        return zonas
+    todo = fitz.Rect(zonas[0])
+    for zona in zonas[1:]:
+        todo |= zona
+    return [todo]
+
+
+def _zonas_con_trazos_densos(
+    pagina: "fitz.Page", debuxos: list | None = None, camiños: list | None = None,
+) -> list:
+    """Zonas con letras debuxadas: moitos trazos pequenos xuntos (A25) ou
+    camiños que por si sós son palabras (`_camiños_de_texto`)."""
+    marxe = (-_MARXE_CAMIÑO_TEXTO, -_MARXE_CAMIÑO_TEXTO, _MARXE_CAMIÑO_TEXTO, _MARXE_CAMIÑO_TEXTO)
+    debuxos = pagina.get_drawings() if debuxos is None else debuxos
+    camiños = _camiños_de_texto(pagina, debuxos) if camiños is None else camiños
+    palabras = [rect + marxe for rect in camiños]
+    return _unir_se_son_demasiadas(_fusionar_rects(_zonas_de_trazos_pequenos(pagina, debuxos) + palabras))
+
+
+def _zonas_de_trazos_pequenos(pagina: "fitz.Page", debuxos: list) -> list:
     visible = _rect_visible_sen_rotar(pagina)
     pequenos = []
-    for rect in _trazos_da_paxina(pagina):
+    for rect in _trazos_da_paxina(pagina, debuxos):
         recortado = rect & visible
         if not recortado.is_empty and max(recortado.width, recortado.height) <= _TRAZO_PEQUENO_LADO:
             pequenos.append(fitz.Rect(recortado))
@@ -717,16 +841,7 @@ def _zonas_con_trazos_densos(pagina: "fitz.Page") -> list:
         curto, longo = sorted((grupo.width, grupo.height))
         if curto >= _IMAXE_LADO_CURTO_MINIMO and longo >= _IMAXE_LADO_LONGO_MINIMO:
             zonas.append(grupo)
-
-    # Moitos grupos pequenos espallados (un formulario cheo de iconas,
-    # por exemplo) sairían máis caros en chamadas a Tesseract ca unha soa
-    # pasada que os cubra a todos.
-    if len(zonas) > _ZONAS_DENSAS_MAXIMAS:
-        todo = fitz.Rect(zonas[0])
-        for zona in zonas[1:]:
-            todo |= zona
-        zonas = [todo]
-    return zonas
+    return _unir_se_son_demasiadas(zonas)
 
 
 def _fusionar_rects(rects: list) -> list:
@@ -885,11 +1000,13 @@ def _extraer_paxina(pagina: "fitz.Page") -> _PaxinaPdf:
         # Consérvase tamén o texto nativo (aínda que sexa lixo): pode
         # levar contido invisible que o OCR non ve (A6), e o lixo á vista
         # na pantalla de revisión é a pista de que esta páxina viña rota.
-        ocr = _items_ocr(pagina)
+        ocr = _items_ocr(pagina, segunda_pasada=bool(_camiños_de_texto(pagina)))
     else:
         ocr = []
         zonas_imaxe = _zonas_con_imaxe(pagina)
-        zonas = _fusionar_rects(zonas_imaxe + _zonas_con_trazos_densos(pagina))
+        debuxos = pagina.get_drawings()
+        camiños = _camiños_de_texto(pagina, debuxos)
+        zonas = _fusionar_rects(zonas_imaxe + _zonas_con_trazos_densos(pagina, debuxos, camiños))
         for i, zona in enumerate(zonas):
             so_debuxos = not any(zona.intersects(z) for z in zonas_imaxe)
             # Unha zona SÓ de debuxos que xa leva texto nativo dentro é unha
@@ -897,12 +1014,51 @@ def _extraer_paxina(pagina: "fitz.Page") -> _PaxinaPdf:
             # vectorizado (A25, que non ten texto nativo ningún): o OCR só le
             # a reixa coma lixo ("AAA IEA III", "SINO") e o NER tomábao por
             # persoas (corpus web, formulario do DOG).
-            if so_debuxos and sum(fitz.Rect(n[3]).intersects(zona) for n in nativos) >= _NATIVAS_MAXIMAS_ZONA_VECTORIAL:
+            # Se hai camiños que son palabras enteiras, léese igual: o texto
+            # nativo veciño (un selo de sinatura) non quita que o sexan.
+            if (so_debuxos and not any(zona.intersects(c) for c in camiños)
+                    and sum(fitz.Rect(n[3]).intersects(zona) for n in nativos) >= _NATIVAS_MAXIMAS_ZONA_VECTORIAL):
                 continue
-            ocr.extend(_items_ocr(pagina, zona, i, _CONFIANZA_OCR_MINIMA if so_debuxos else 0))
+            ocr.extend(_items_ocr(
+                pagina, zona, i, _CONFIANZA_OCR_MINIMA if so_debuxos else 0,
+                segunda_pasada=any(zona.intersects(c) for c in camiños),
+            ))
     invisibles = _rects_texto_invisible(pagina) if ocr else []
     texto, palabras = _ensamblar_texto(_fusionar_ocr_con_nativos(nativos, ocr, invisibles))
     return _PaxinaPdf(texto=texto, palabras=palabras)
+
+
+def _e_estrutura_rota(erro: Exception) -> bool:
+    """Erro de MuPDF por un PDF coa estrutura estragada (formato, sintaxe ou
+    unha referencia a un obxecto que non existe). Segundo por onde saia, chega
+    coma excepción de MuPDF, `RuntimeError` ou `ValueError`. Os demais erros
+    (memoria, PDF con contrasinal...) non son isto."""
+    if isinstance(erro, (fitz.mupdf.FzErrorFormat, fitz.mupdf.FzErrorSyntax)):
+        return True
+    return isinstance(erro, (RuntimeError, ValueError)) and str(erro).startswith(("code=7:", "code=8:", "bad xref"))
+
+
+def _abrir_e_preparar(ruta: str) -> tuple:
+    """O PDF de `ruta`, xa pasado por `_preparar_documento`. Se non é un PDF
+    de verdade ou está estragado, `fitz.FileDataError`, co aviso de ficheiro
+    danado no idioma do programa. Unha imaxe, un SVG ou un HTML renomeados a
+    `.pdf` PyMuPDF ábreos igual, como documento NON PDF, e o programa
+    pechábase enteiro cun fallo de segmento ao ler os obxectos PDF dunha
+    páxina (`_redactar_fora_do_cropbox`): hai que comprobalo ANTES."""
+    # Enteiro en memoria: cun PDF aberto dende disco, Windows non deixa
+    # mover nin borrar o orixinal mentres o contexto siga vivo (un ciclo
+    # de referencias alóngao ata que pasa o recolledor de lixo).
+    with open(ruta, "rb") as ficheiro:
+        datos = ficheiro.read()
+    try:
+        documento = fitz.open(stream=datos, filetype="pdf")
+        if not documento.is_pdf or not len(documento):  # un PDF estragado pode abrirse sen ningunha páxina
+            raise fitz.FileDataError(idioma.t("web.ficheiro_danado"))
+        return _preparar_documento(documento)
+    except Exception as e:
+        if _e_estrutura_rota(e):
+            raise fitz.FileDataError(idioma.t("web.ficheiro_danado")) from e  # a causa queda no log
+        raise
 
 
 def cargar_pdf_estruturado(ruta: str | None, documento: "fitz.Document | None" = None) -> tuple:
@@ -913,13 +1069,7 @@ def cargar_pdf_estruturado(ruta: str | None, documento: "fitz.Document | None" =
     pásase por `_preparar_documento` (contido oculto, anotacións,
     formularios, sinaturas -- ver alí). `documento` (en vez de `ruta`): un
     PDF xa aberto en memoria, ex. o que `imaxes.py` constrúe dunha imaxe."""
-    if documento is None:
-        # Enteiro en memoria: cun PDF aberto dende disco, Windows non deixa
-        # mover nin borrar o orixinal mentres o contexto siga vivo (un ciclo
-        # de referencias alóngao ata que pasa o recolledor de lixo).
-        with open(ruta, "rb") as ficheiro:
-            documento = fitz.open(stream=ficheiro.read(), filetype="pdf")
-    documento, sinaturas = _preparar_documento(documento)
+    documento, sinaturas = _abrir_e_preparar(ruta) if documento is None else _preparar_documento(documento)
     paxinas = []
     papeis_herdados = None  # papeis das columnas dunha táboa que pode continuar
     filas = 0
@@ -1075,12 +1225,12 @@ _TRAZO_VECES_MAXIMAS = 3.0
 _TRAZO_LADO_MINIMO = 12.0  # puntos: unha letra normal cabe sempre aquí
 
 
-def _trazos_da_paxina(pagina: "fitz.Page") -> list:
+def _trazos_da_paxina(pagina: "fitz.Page", debuxos: list | None = None) -> list:
     """Rectángulos dos debuxos vectoriais da páxina, xa inflados co groso
     do trazo (o `rect` de `get_drawings` é o do camiño, e o trazo píntase
     medio groso para fóra del)."""
     trazos = []
-    for debuxo in pagina.get_drawings():
+    for debuxo in pagina.get_drawings() if debuxos is None else debuxos:
         # A inflación vai ANTES de mirar se está baleiro: unha raia
         # horizontal ou vertical ten un lado de longo cero (`is_empty`), e
         # descartala aquí era peor có problema que arranxa esta función --
@@ -1252,12 +1402,56 @@ def _sen_invadir_nativas(rect: "fitz.Rect", rotacion: int, palabras: list, propi
     return fitz.Rect(r0, p0, r1, p1)
 
 
+# Se o dato é un anaco dun camiño que é texto (30/11/2026), ningunha das
+# dúas pasadas vale: a agresiva leva a liña enteira, e a prudente deixa o
+# dato dentro do ficheiro baixo o recadro. A páxina convértese en imaxe
+# (o aspecto consérvase), bórranse os píxeles dos datos e substitúese todo
+# o seu contido por esa imaxe: non queda ningún trazo nin carácter do
+# orixinal. Perde o texto seleccionable desa páxina, coma un escaneo.
+_MARXE_PIXELES = 1.0  # puntos: o rectángulo do OCR vai moi xusto á tinta
+
+
+def _toca_un_camiño_de_texto(rects: list, camiños: list) -> bool:
+    return any(rect.intersects(camiño) for rect in rects for camiño in camiños)
+
+
+def _substituir_paxina_por_imaxe(pagina: "fitz.Page", rects: list) -> None:
+    rotacion = pagina.rotation
+    pagina.set_rotation(0)  # render e inserción nas mesmas coordenadas que `rects`
+    try:
+        # O texto nativo dos datos quítase ANTES de pintar: os recadros van
+        # recortados polas liñas veciñas, e na imaxe quedaría o que sobresae
+        # das letras (os rabos de "g" ou "p"). Os debuxos non se tocan aquí.
+        for rect in rects:
+            pagina.add_redact_annot(rect, fill=False)
+        pagina.apply_redactions(graphics=fitz.PDF_REDACT_LINE_ART_NONE)
+        escala = _DPI_OCR / 72
+        pix = pagina.get_pixmap(matrix=fitz.Matrix(escala, escala), alpha=False)
+        caixa = fitz.Rect(pagina.rect)
+        for rect in rects:
+            r = rect + (-_MARXE_PIXELES, -_MARXE_PIXELES, _MARXE_PIXELES, _MARXE_PIXELES)
+            zona = fitz.IRect(
+                int((r.x0 - caixa.x0) * escala), int((r.y0 - caixa.y0) * escala),
+                int((r.x1 - caixa.x0) * escala) + 1, int((r.y1 - caixa.y0) * escala) + 1,
+            ) & pix.irect
+            if not zona.is_empty:
+                pix.set_rect(zona, (255,) * pix.n)
+        documento = pagina.parent
+        for xref in pagina.get_contents():
+            documento.update_stream(xref, b" ")
+        documento.xref_set_key(pagina.xref, "Resources", "<<>>")
+        pagina.insert_image(caixa, pixmap=pix)
+    finally:
+        pagina.set_rotation(rotacion)
+
+
 def _redactar_e_reescribir_paxina(pagina: "fitz.Page", substitucions_locais: list, palabras: list) -> None:
     """Redacta e insire o código de substitución para cada substitución
     desta páxina -- as redaccións agrúpanse e aplícanse de vez (máis
     eficiente e evita reordenacións intermedias)."""
-    trazos = _trazos_da_paxina(pagina) if substitucions_locais else []
-    agresivos, prudentes = [], []
+    debuxos = pagina.get_drawings() if substitucions_locais else []
+    trazos = _trazos_da_paxina(pagina, debuxos)
+    agresivos, prudentes, datos = [], [], []
     rects_por_substitucion = []
     for inicio, fin, novo in substitucions_locais:
         tocadas = _rects_das_palabras_no_intervalo(palabras, inicio, fin)
@@ -1291,6 +1485,7 @@ def _redactar_e_reescribir_paxina(pagina: "fitz.Page", substitucions_locais: lis
             # substitúe (co ampliado sairía nunha letra desproporcionada).
             ampliado, hai_trazos_grandes = _ampliar_con_trazos(rect, trazos)
             (prudentes if hai_trazos_grandes else agresivos).append(ampliado)
+            datos.append(fitz.Rect(rect))
         rects_por_substitucion.append((rect_insercion, novo, rotacion, altura_veciña))
 
     if not rects_por_substitucion:
@@ -1299,7 +1494,10 @@ def _redactar_e_reescribir_paxina(pagina: "fitz.Page", substitucions_locais: lis
     # images=2 (por defecto en `apply_redactions`): tapa tamén píxeles de
     # imaxe superpostos -- imprescindible nunha páxina escaneada, onde o
     # "texto" é só imaxe.
-    _redactar_rects(pagina, agresivos, prudentes)
+    if _toca_un_camiño_de_texto(datos, _camiños_de_texto(pagina, debuxos)):
+        _substituir_paxina_por_imaxe(pagina, datos)
+    else:
+        _redactar_rects(pagina, agresivos, prudentes)
 
     for rect_total, novo, rotacion, altura_veciña in rects_por_substitucion:
         _inserir_texto_axustado(pagina, rect_total, novo, rotacion, altura_veciña)
@@ -1778,6 +1976,26 @@ def _quitar_texto_alternativo(documento: "fitz.Document") -> bool:
     return modificado
 
 
+def _sinaturas_manuscritas_da_paxina(pagina: "fitz.Page", substitucions_locais: list, paxina: _PaxinaPdf) -> list:
+    """Pistas: as palabras de sinatura e os nomes de persoa que se tapan."""
+    palabras = paxina.palabras
+    pistas = [fitz.Rect(p.rect) for p in palabras
+              if sinaturas_manuscritas.e_palabra_de_sinatura(paxina.texto[p.inicio:p.fin])]
+    for inicio, fin, novo in substitucions_locais:
+        if novo.startswith(("PERSOA", "PERSONA")):
+            pistas.extend(fitz.Rect(p.rect) for p in _rects_das_palabras_no_intervalo(palabras, inicio, fin))
+    nativo = [fitz.Rect(p.rect) for p in palabras if not p.ocr]
+    return sinaturas_manuscritas.detectar(pagina, pistas, nativo)
+
+
+def _etiquetar_sinaturas_manuscritas(pagina: "fitz.Page", sinaturas: list) -> None:
+    for sinatura in sinaturas:
+        pagina.insert_textbox(
+            fitz.Rect(sinatura.rect), sinaturas_manuscritas.ETIQUETA, fontsize=8, fontname=_FONTE_SAIDA,
+            align=1, rotate=_rotacion_visual(pagina),
+        )
+
+
 def gardar_pdf_estruturado(contexto: dict, texto_final: str, ruta_saida: str, substitucions: list) -> None:
     """Escribe `texto_final` de volta no PDF orixinal, conservando
     formato e extensión. Lanza ValueError se o número de "páxinas" do
@@ -1808,8 +2026,14 @@ def gardar_pdf_estruturado(contexto: dict, texto_final: str, ruta_saida: str, su
             if _aplicar_substitucions_a_texto(paxina_info.texto, locais) == texto_novo:
                 substitucions_locais = locais
 
+        # Sinaturas manuscritas (ver `sinaturas_manuscritas`): búscanse na
+        # páxina aínda sen tocar e quítanse antes de tapar o texto.
+        sinaturas_man = _sinaturas_manuscritas_da_paxina(pagina, substitucions_locais or [], paxina_info)
+        sinaturas_manuscritas.retirar(pagina, sinaturas_man)
+
         if substitucions_locais is not None:
             _redactar_e_reescribir_paxina(pagina, substitucions_locais, paxina_info.palabras)
+            _etiquetar_sinaturas_manuscritas(pagina, sinaturas_man)
         else:
             _redactar_paxina_completa(pagina, texto_novo)
 

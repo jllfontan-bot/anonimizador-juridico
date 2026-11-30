@@ -11,6 +11,7 @@ from odf import teletype
 
 from ..lectura import _texto_paragrafo_odt
 from ._comun import con_ligazons, formatar_numero, url_ligazon
+from .visibilidade import estilo_da_columna, estilos_por_columna
 
 # Un .ods pode traer 1.048.576 filas baleiras repetidas e 16.384 columnas:
 # as baleiras non se expanden e as repeticións limítanse.
@@ -27,6 +28,7 @@ class TaboaOdf:
     notas: list = field(default_factory=list)  # (referencia "B2", texto)
     filas_ocultas: int = 0
     columnas_ocultas: int = 0
+    celas_invisibles: int = 0
 
 
 def e_elemento(no, espazo: str | None = None, nome: str | None = None) -> bool:
@@ -118,19 +120,28 @@ def _comentario_cela(cela) -> str:
     return ""
 
 
-def ler_taboa(taboa) -> TaboaOdf:
-    ocultas, posicion = set(), 0
+def ler_taboa(taboa, visibilidade=None) -> TaboaOdf:
+    """`visibilidade` (`VisibilidadeOds`, só nas follas de cálculo): conta
+    tamén coma agochado o que está pero non se ve."""
+    ocultas, sen_ancho, estilos, posicion = set(), set(), [], 0
     for columna in _elementos(taboa, "table-column"):
         repeticions = min(_repeticions(columna, "number-columns-repeated"), 16384)
         if columna.getAttrNS(TABLENS, "visibility") in _OCULTO:
             ocultas.update(range(posicion, posicion + repeticions))
+        elif visibilidade and visibilidade.columna_sen_ancho(columna.getAttrNS(TABLENS, "style-name")):
+            sen_ancho.update(range(posicion, posicion + repeticions))
+        estilos.append((repeticions, columna.getAttrNS(TABLENS, "default-cell-style-name")))
         posicion += repeticions
+    estilos = estilos_por_columna(estilos)
+    omitidas = ocultas | sen_ancho
 
-    resultado = TaboaOdf(filas=[], columnas_ocultas=len(ocultas))
+    resultado = TaboaOdf(filas=[])
+    sen_ancho_con_contido: set = set()
     numero_fila = 0
     for fila in _elementos(taboa, "table-row"):
         repeticions = _repeticions(fila, "number-rows-repeated")
-        textos, comentarios = [], []
+        estilo_fila = fila.getAttrNS(TABLENS, "default-cell-style-name")
+        textos, comentarios, invisibles, tapadas = [], [], [], False
         for cela in fila.childNodes:
             if not e_elemento(cela, TABLENS):
                 continue
@@ -138,24 +149,42 @@ def ler_taboa(taboa) -> TaboaOdf:
                 continue
             veces = min(_repeticions(cela, "number-columns-repeated"), _MAX_REPETICIONS)
             if cela.qname[1] == "covered-table-cell":
+                # Tapada por unha combinación: non se ve; nunha folla, cóntase se leva algo.
+                if visibilidade and (_valor_cela(cela) or _comentario_cela(cela)):
+                    invisibles.extend(range(len(textos), len(textos) + veces))
+                    tapadas = True
                 texto, comentario = "", ""
             else:
                 texto, comentario = _valor_cela(cela), _comentario_cela(cela)
             if comentario:
                 comentarios.append((len(textos), comentario))
+            if texto and visibilidade:
+                propio = cela.getAttrNS(TABLENS, "style-name") or estilo_fila
+                for i in range(len(textos), len(textos) + veces):
+                    if visibilidade.cela_invisible(cela, propio or estilo_da_columna(estilos, i)):
+                        invisibles.append(i)
             textos.extend([texto] * veces)
-        if not any(textos) and not comentarios:
+        if not any(textos) and not comentarios and not tapadas:
             numero_fila += repeticions
             continue
-        if fila.getAttrNS(TABLENS, "visibility") in _OCULTO:
+        if fila.getAttrNS(TABLENS, "visibility") in _OCULTO or (
+                visibilidade and visibilidade.fila_sen_alto(fila.getAttrNS(TABLENS, "style-name"))):
             resultado.filas_ocultas += repeticions
             numero_fila += repeticions
             continue
+        sen_ancho_con_contido.update(i for i in sen_ancho if i < len(textos) and textos[i])
+        sen_ancho_con_contido.update(i for i, _ in comentarios if i in sen_ancho)
+        invisibles = [i for i in invisibles if i not in omitidas]
+        for i in invisibles:
+            textos[i] = ""  # o comentario, se ten, si se ve
+        resultado.celas_invisibles += len(invisibles) * min(repeticions, _MAX_REPETICIONS)
         for k in range(min(repeticions, _MAX_REPETICIONS)):
-            resultado.filas.append([c for i, c in enumerate(textos) if i not in ocultas])
+            resultado.filas.append([c for i, c in enumerate(textos) if i not in omitidas])
             if k == 0:
                 for i, comentario in comentarios:
-                    if i not in ocultas:
+                    if i not in omitidas:
                         resultado.notas.append((f"{letra_columna(i)}{numero_fila + 1}", comentario))
         numero_fila += repeticions
+    # As agochadas avísanse todas (coma sempre); as de ancho case cero, só se levan algo.
+    resultado.columnas_ocultas = len(ocultas) + len(sen_ancho_con_contido)
     return resultado

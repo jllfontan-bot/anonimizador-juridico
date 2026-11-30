@@ -118,12 +118,12 @@ jobs:
         with:
           name: paquete-msix-store-${{ env.APP }}
           path: "*.msix"
-          retention-days: 14
+          retention-days: 1
           compression-level: 0
 
       - uses: actions/upload-artifact@v6
         with:
           name: paquete-msix-proba-asinado-${{ env.APP }}
           path: proba/
-          retention-days: 3
+          retention-days: 1
           compression-level: 0

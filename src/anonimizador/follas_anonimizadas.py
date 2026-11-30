@@ -61,7 +61,7 @@ import datetime
 import io
 import re
 from copy import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 FORMATOS = (".csv", ".xlsx", ".ods")
@@ -493,10 +493,11 @@ def _avisos_do_paquete_xlsx(ruta: str, libro, avisos: _Avisos) -> None:
     avisos.contar("nomes_definidos", nomes_definidos)
 
 
-def _avisos_da_folla_xlsx(folla, avisos: _Avisos) -> None:
+def _avisos_da_folla_xlsx(folla, folla_valores, visibilidade, avisos: _Avisos) -> None:
     agochada = folla.sheet_state != "visible" \
         or any(d.hidden for d in folla.row_dimensions.values()) \
-        or any(d.hidden for d in folla.column_dimensions.values())
+        or any(d.hidden for d in folla.column_dimensions.values()) \
+        or visibilidade.ten_contido_invisible(folla, folla_valores)
     avisos.contar("agochado", int(agochada))
     avisos.contar("validacions", len(folla.data_validations.dataValidation))
     avisos.contar("formato_condicional", len(folla.conditional_formatting))
@@ -512,15 +513,18 @@ def _avisos_da_folla_xlsx(folla, avisos: _Avisos) -> None:
 def _cargar_xlsx(ruta: str) -> tuple:
     import openpyxl
 
+    from .formatos.visibilidade import VisibilidadeXlsx
+
     libro = openpyxl.load_workbook(ruta, data_only=False, keep_links=False)
     valores = openpyxl.load_workbook(ruta, data_only=True, keep_links=False)
     construtor = _Texto()
     avisos = _Avisos()
     _avisos_do_paquete_xlsx(ruta, libro, avisos)
+    visibilidade = VisibilidadeXlsx(libro)
     plan = {}  # (folla, fila, columna) -> ("formula"|"valor", valor) para as celas sen peza
     for n_folla, (folla, folla_valores) in enumerate(zip(libro.worksheets, valores.worksheets)):
         construtor.liña([(_sen_retornos(folla.title), "titulo", n_folla, 0, 0, folla.title)])
-        _avisos_da_folla_xlsx(folla, avisos)
+        _avisos_da_folla_xlsx(folla, folla_valores, visibilidade, avisos)
         comentarios = []
         filas: dict = {}
         for (fila, columna), cela in sorted(folla._cells.items()):
@@ -631,12 +635,13 @@ def _gardar_xlsx(contexto: dict, textos: list, ruta_saida: str) -> None:
         for letra, dimension in folla.column_dimensions.items():
             nova = destino.column_dimensions[letra]
             nova.width = dimension.width
-            nova.hidden = dimension.hidden
+            # openpyxl non escribe un ancho 0 (a columna volvería verse): queda agochada.
+            nova.hidden = dimension.hidden or dimension.width == 0
             nova.min, nova.max = dimension.min, dimension.max
         for numero, dimension in folla.row_dimensions.items():
             nova = destino.row_dimensions[numero]
             nova.height = dimension.height
-            nova.hidden = dimension.hidden
+            nova.hidden = dimension.hidden or dimension.height == 0  # idem co alto 0
         destino.freeze_panes = folla.freeze_panes
 
     if not novo.worksheets:
@@ -991,6 +996,8 @@ def _plan_da_cela_ods(cela, avisos: _Avisos) -> "_CelaOds | None":
     tipo = cela.getAttrNS(ns.OFFICENS, "value-type") or None
     texto = "\n".join(_paragrafos_cela_ods(cela))
     plan = _CelaOds()
+    if not texto and tipo == "string":  # un formato que non amosa nada deixa o parágrafo baleiro
+        texto = cela.getAttrNS(ns.OFFICENS, "string-value") or ""
     if formula:
         if _FUNCIONS_DO_EQUIPO.search(formula):
             avisos.contar("formulas_baleiras")
@@ -1033,12 +1040,14 @@ def _cargar_ods(ruta: str) -> tuple:
     from odf.opendocument import load
 
     from .formatos._odf import _elementos, _repeticions
+    from .formatos.visibilidade import VisibilidadeOds, estilo_da_columna, estilos_por_columna
 
     ns = _ns_ods()
     documento = load(ruta)
     avisos = _Avisos()
     _avisos_do_documento_ods(ruta, documento, avisos)
     estilos, formatos, anchos, altos, estilos_agochados = _estilos_ods(documento)
+    visibilidade = VisibilidadeOds(documento)
     construtor = _Texto()
     follas = []  # por folla: {"agochada", "columnas": [(n, ancho, oculta)], "filas": {fila: (alto, oculta)}, "celas": {(fila, col): _CelaOds}}
     usados_estilos: set = set()
@@ -1052,20 +1061,27 @@ def _cargar_ods(ruta: str) -> tuple:
         follas.append(folla)
         agochado = folla["agochada"]
         posicion = 0
+        estilos_columnas, sen_ancho = [], set()
         for columna in _elementos(taboa, "table-column"):
             veces = min(_repeticions(columna, "number-columns-repeated"), _MAX_COLUMNAS_ODS - posicion)
             if veces <= 0:
                 break
             oculta = columna.getAttrNS(ns.TABLENS, "visibility") in ("collapse", "filter")
             folla["columnas"].append((veces, anchos.get(_nome_estilo_ods(columna.getAttrNS(ns.TABLENS, "style-name"))), oculta))
+            estilos_columnas.append((veces, columna.getAttrNS(ns.TABLENS, "default-cell-style-name")))
+            if visibilidade.columna_sen_ancho(columna.getAttrNS(ns.TABLENS, "style-name")):
+                sen_ancho.update(range(posicion, posicion + veces))
             posicion += veces
+        estilos_columnas = estilos_por_columna(estilos_columnas)
         comentarios, filas_pezas = [], {}
         numero_fila = 0
         for fila in _elementos(taboa, "table-row"):
             repeticions = _repeticions(fila, "number-rows-repeated")
             oculta = fila.getAttrNS(ns.TABLENS, "visibility") in ("collapse", "filter")
             alto = altos.get(_nome_estilo_ods(fila.getAttrNS(ns.TABLENS, "style-name")))
-            celas_fila, columna = [], 0
+            sen_alto = visibilidade.fila_sen_alto(fila.getAttrNS(ns.TABLENS, "style-name"))
+            estilo_fila = fila.getAttrNS(ns.TABLENS, "default-cell-style-name")
+            celas_fila, columna, invisible = [], 0, False
             for cela in fila.childNodes:
                 if getattr(cela, "qname", None) not in ((ns.TABLENS, "table-cell"), (ns.TABLENS, "covered-table-cell")):
                     continue
@@ -1073,7 +1089,8 @@ def _cargar_ods(ruta: str) -> tuple:
                 plan = _plan_da_cela_ods(cela, avisos)
                 anotacion = _anotacion_ods(cela)
                 texto_comentario = "\n".join(_paragrafos_cela_ods(anotacion)) if anotacion is not None else ""
-                estilo = _nome_estilo_ods(cela.getAttrNS(ns.TABLENS, "style-name"))
+                # Sen estilo propio, a cela leva o da fila ou o da columna.
+                propio = cela.getAttrNS(ns.TABLENS, "style-name") or estilo_fila
                 expansion_columnas = _repeticions(cela, "number-columns-spanned")
                 expansion_filas = _repeticions(cela, "number-rows-spanned")
                 expandida = expansion_columnas > 1 or expansion_filas > 1
@@ -1082,16 +1099,23 @@ def _cargar_ods(ruta: str) -> tuple:
                 if plan is not None:
                     if veces > _MAX_REPETICIONS_ODS or columna + veces > _MAX_COLUMNAS_ODS:
                         raise ValueError("folla .ods con demasiadas celas repetidas")
-                    numero = estilos.get(estilo, {}).get("numero")
-                    if numero and formatos.get(numero) is None and plan.tipo != "string":
-                        formatos_perdidos += veces  # formato con texto literal: pasa a xeral
                     plan.cuberta = cela.qname[1] == "covered-table-cell"
                     plan.columnas = min(expansion_columnas, 1024)
                     plan.filas = min(expansion_filas, 65536)
-                    plan.estilo = estilo if estilo in estilos else None
                     plan.comentario = bool(texto_comentario)
+                    con_contido = plan.texto or plan.valor
+                    # Texto ou comentario tapado por unha combinación de celas: non se ve.
+                    invisible = invisible or bool(plan.cuberta and (con_contido or texto_comentario))
                     for k in range(veces):
-                        celas_fila.append((columna + k, plan, texto_comentario))
+                        efectivo = propio or estilo_da_columna(estilos_columnas, columna + k)
+                        estilo = _nome_estilo_ods(efectivo)
+                        numero = estilos.get(estilo, {}).get("numero")
+                        if numero and formatos.get(numero) is None and plan.tipo != "string":
+                            formatos_perdidos += 1  # formato con texto literal: pasa a xeral
+                        if con_contido and not invisible:
+                            invisible = columna + k in sen_ancho or visibilidade.cela_invisible(cela, efectivo)
+                        celas_fila.append((columna + k, replace(plan, estilo=estilo if estilo in estilos else None),
+                                           texto_comentario))
                 columna += veces
             if not celas_fila:
                 if oculta or alto:
@@ -1101,7 +1125,8 @@ def _cargar_ods(ruta: str) -> tuple:
                 continue
             if repeticions > _MAX_REPETICIONS_ODS:
                 raise ValueError("folla .ods con demasiadas filas repetidas")
-            agochado = agochado or oculta
+            agochado = agochado or oculta or invisible or (
+                sen_alto and any(plan.texto or plan.valor for _, plan, _ in celas_fila))
             for k in range(repeticions):
                 fila_actual = numero_fila + k
                 folla["filas"][fila_actual] = (alto, oculta)
