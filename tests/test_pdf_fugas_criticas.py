@@ -887,6 +887,34 @@ class TestA25TrazosVectoriais(_Base):
             pix = pagina.get_pixmap(clip=enteiro + (-3, -3, 3, 3), colorspace=fitz.csGRAY)
             self.assertGreater(min(pix.samples), 200, "asoma parte das letras do dato")
 
+    def test_un_nome_en_palabras_separadas_léese_nunha_liña_e_desaparece(self):
+        """Visto en Windows: cada palabra en letra grande ía á súa zona, o
+        nome saía partido en tres liñas e, con ruído diante, quedaba á vista."""
+        from anonimizador.pdf_estrutura import _extraer_paxina
+
+        documento = fitz.open()
+        pagina = documento.new_page()
+        pagina.insert_text((72, 60), BASE, fontsize=11)
+        x = 40
+        for palabra in ("Juan", "Perez", "Garcia"):
+            _debuxar_contornos_reais(pagina, palabra, (x, 150), 40)
+            x += fitz.get_text_length(palabra, fontname="hebo", fontsize=40) + 14
+        _debuxar_nun_so_camiño(
+            pagina, "El demandante Juan Perez Garcia comparece hoy", fitz.Rect(40, 180, 540, 202), tamano=22,
+        )
+        liñas = [" ".join(_normalizar(liña).split()) for liña in _extraer_paxina(pagina).texto.split("\n")]
+        self.assertIn("juan perez garcia", liñas)
+        saida = self._procesar(documento, "palabras_separadas")
+
+        self.assertEqual(_trazos_negros(saida), [], "quedan os trazos do nome no ficheiro")
+        self._sen_datos_no_ocr(saida)
+
+    def test_dúas_columnas_de_palabras_debuxadas_non_se_xuntan(self):
+        from anonimizador.pdf_estrutura import _xuntar_palabras_da_liña
+
+        columnas = [fitz.Rect(40, 100, 200, 118), fitz.Rect(230, 100, 400, 118)]
+        self.assertEqual(len(_xuntar_palabras_da_liña(columnas)), 2)
+
     def test_o_que_a_primeira_pasada_non_le_cólleo_a_segunda(self):
         """Nun certificado, `--psm 6` saltaba un titular enteiro: un nome
         impreso igual escaparíase."""

@@ -774,6 +774,7 @@ _CAMIÑO_TEXTO_ALTURA_MINIMA = 3.0  # puntos: por debaixo non é unha letra
 _CAMIÑO_LIÑA_ALTURA_MAXIMA = 120.0  # puntos: unha liña de letra de ata uns 160 puntos
 _CAMIÑO_BLOQUE_SEGMENTOS_MINIMOS = 100  # máis alto ca iso: letreiros e parágrafos
 _MARXE_CAMIÑO_TEXTO = 4  # puntos: xunta nunha zona as palabras veciñas
+_OCO_ENTRE_PALABRAS = 0.6  # da altura da zona: máis separadas xa son outra columna
 
 
 def _camiños_de_texto(pagina: "fitz.Page", debuxos: list | None = None) -> list:
@@ -797,6 +798,24 @@ def _camiños_de_texto(pagina: "fitz.Page", debuxos: list | None = None) -> list
     return camiños
 
 
+def _xuntar_palabras_da_liña(rects: list) -> list:
+    """Xunta nunha soa zona os camiños dunha mesma liña. Lidas cada unha na
+    súa zona, as palabras dun nome en letra grande saían en liñas distintas e
+    o nome podía non recoñecerse (visto na proba en Windows, 30/11/2026)."""
+    grupos = []
+    for rect in sorted(rects, key=lambda r: r.x0):
+        actual = fitz.Rect(rect)
+        for k in range(len(grupos) - 1, -1, -1):
+            grupo = grupos[k]
+            alto = min(actual.height, grupo.height)
+            solape = min(actual.y1, grupo.y1) - max(actual.y0, grupo.y0)
+            oco = max(actual.x0, grupo.x0) - min(actual.x1, grupo.x1)
+            if solape >= alto / 2 and oco <= _OCO_ENTRE_PALABRAS * alto:
+                actual |= grupos.pop(k)
+        grupos.append(actual)
+    return grupos
+
+
 def _unir_se_son_demasiadas(zonas: list) -> list:
     """Moitos grupos pequenos espallados (un formulario cheo de iconas,
     por exemplo) sairían máis caros en chamadas a Tesseract ca unha soa
@@ -817,7 +836,7 @@ def _zonas_con_trazos_densos(
     marxe = (-_MARXE_CAMIÑO_TEXTO, -_MARXE_CAMIÑO_TEXTO, _MARXE_CAMIÑO_TEXTO, _MARXE_CAMIÑO_TEXTO)
     debuxos = pagina.get_drawings() if debuxos is None else debuxos
     camiños = _camiños_de_texto(pagina, debuxos) if camiños is None else camiños
-    palabras = [rect + marxe for rect in camiños]
+    palabras = _xuntar_palabras_da_liña([rect + marxe for rect in camiños])
     return _unir_se_son_demasiadas(_fusionar_rects(_zonas_de_trazos_pequenos(pagina, debuxos) + palabras))
 
 
