@@ -2,6 +2,7 @@
 <html lang="{{ idioma_actual }}">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="{{ logo_icona }}">
 <title>{% block titulo %}{{ t("titulo_xeral") }}{% endblock %}</title>
 <style>
   :root{
@@ -131,6 +132,7 @@
 </div>
 {% endif %}
 <div class="envoltorio">
+<img src="{{ logo_cabeceira }}" alt="" width="128" height="128" style="display:block;margin:0 0 14px;">
 {% block contido %}{% endblock %}
 </div>
 </body>

@@ -2251,6 +2251,9 @@ def _tratamento_antes(antes: str) -> bool:
     return _TRATAMENTO_PROPIO_RE.search(antes[-14:]) is not None
 
 
+_IDIOMAS = frozenset("alemán francés inglés italiano portugués".split())
+
+
 def _e_termo_non_persoa(entidade, texto: str) -> bool:
     t = entidade.texto.strip()
     antes = texto[max(0, entidade.inicio - 100):entidade.inicio]
@@ -2273,6 +2276,9 @@ def _e_termo_non_persoa(entidade, texto: str) -> bool:
     if _TITULO_DE_NORMA_RE.match(t) and re.search(r"\b[IVXLC]+\b|\d", t):
         return True
     if _ACCIDENTE_XEOGRAFICO_RE.match(t) and len(t.split()) >= 2 and not _tratamento_antes(antes):
+        return True
+    # "lingua estranxeira - Francés": un idioma, non o apelido.
+    if t.lower() in _IDIOMAS and re.search(r"(?i)\b(?:lingua|lengua|idioma)\b[\s\S]{0,60}\Z", antes):
         return True
     # "(Falco naumanni)", "(Olea oleaster)": binomio latino entre parénteses.
     if len(t.split()) == 1 and antes.endswith("(") and re.match(r"[ \t][a-z]{4,}[ \t]*[,)]", despois):
@@ -3520,6 +3526,10 @@ def _detectar(texto: str, celas: list | None = None):
     entidades = list(directas)
     # Celas de táboa (PDF): antes que calquera recoñecedor de persoa, para
     # que ningún deles as recorte nin as estenda (ver `_entidades_de_celas`).
+    if celas is None:
+        from .taboas_pdf import celas_de_texto_delimitado
+
+        celas = celas_de_texto_delimitado(texto)
     if celas:
         entidades.extend(_entidades_de_celas(texto, celas, ocupado, directas))
     doc_referencia = None

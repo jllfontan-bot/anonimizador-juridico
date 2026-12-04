@@ -566,6 +566,18 @@ class TestDesktopSaidasEXanela(unittest.TestCase):
         self.assertIn("Iniciar-Anonimizador.vbs", comando)
         self.assertTrue(icona.endswith("anonimizador.ico,0"))
 
+    def test_relanzamento_na_version_portatil_usa_o_lanzador_bat(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp)
+            falso = raiz / "anonimizador-xuridico" / "src" / "anonimizador" / "desktop.py"
+            (raiz / "Iniciar-Anonimizador.bat").write_text("x")
+            with mock.patch.object(desktop, "__file__", str(falso)):
+                comando, icona = desktop._comando_de_relanzamento()
+        self.assertIn("cmd.exe", comando)
+        self.assertIn('Iniciar-Anonimizador.bat""', comando)
+        self.assertNotIn(".vbs", comando)
+        self.assertIsNone(icona)
+
     def test_configurar_boton_da_barra_garda_identidade_e_comando_de_relanzamento(self):
         almacen = mock.Mock()
         propsys = mock.Mock(**{"SHGetPropertyStoreForWindow.return_value": almacen})

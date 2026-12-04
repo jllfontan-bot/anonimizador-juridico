@@ -18,6 +18,7 @@ revisión.
 
 from __future__ import annotations
 
+import base64
 import getpass
 import os
 import re
@@ -342,6 +343,19 @@ def _liberar_no_modo_corpus(_erro=None):
 @app.context_processor
 def _modo_corpus_nas_plantillas():
     return {"modo_corpus": corpus_revision.MODO is not None}
+
+
+def _png_en_data(nome: str) -> str:
+    datos = (Path(__file__).resolve().parent / "logo" / nome).read_bytes()
+    return "data:image/png;base64," + base64.b64encode(datos).decode("ascii")
+
+
+_LOGO = {"logo_icona": _png_en_data("icona.png"), "logo_cabeceira": _png_en_data("cabeceira.png")}
+
+
+@app.context_processor
+def _logo_nas_plantillas():
+    return _LOGO
 
 
 @app.context_processor

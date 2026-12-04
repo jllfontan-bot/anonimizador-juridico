@@ -120,6 +120,12 @@ _RUIDO_COÑECIDO = {
 }
 
 
+# O título de columna "Apelidos, Nome" ten a forma da orde invertida, pero
+# non é ningunha persoa. Tápase só o título (co mesmo número de caracteres),
+# non a coincidencia enteira: un nome real a continuación segue avisándose.
+_TITULO_DE_COLUMNA = re.compile(r"(?i)\b(?:apelidos|apellidos),[ \t]+(?:nome|nombre)\b")
+
+
 @dataclass
 class RiscoResidual:
     tipo: str
@@ -148,6 +154,7 @@ def escanear_risco_residual(texto_anonimizado: str) -> list[RiscoResidual]:
     1), así que as posicións seguen a corresponder ao texto orixinal
     para o contexto amosado."""
     texto_suavizado = ner._suavizar_maiusculas_para_deteccion(texto_anonimizado)
+    texto_suavizado = _TITULO_DE_COLUMNA.sub(lambda m: "·" * len(m.group()), texto_suavizado)
     atopados: list[RiscoResidual] = []
     ocupado = [False] * len(texto_suavizado)
 

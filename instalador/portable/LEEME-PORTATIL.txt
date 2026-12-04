@@ -1,0 +1,54 @@
+ANONIMIZADOR XURÍDICO - VERSIÓN PORTÁTIL PARA WINDOWS (64 bits)
+===============================================================
+
+Non se instala. Non pide permisos de administrador. Non precisa internet.
+
+COMO USALA
+----------
+1. Extrae o .zip ENTEIRO nun cartafol de ruta curta, por exemplo na raíz dun
+   pendrive ou en C:\. Precisa uns 700 MB libres.
+2. Entra no cartafol «Anonimizador-Portatil» e fai dobre clic en
+   «Iniciar-Anonimizador.bat».
+3. Sae unha xanela negra co aviso de que se está abrindo e unha barra de
+   carga; pecha soa. Non fagas dobre clic outra vez.
+4. O manual está en docs\03-Manual-de-uso.pdf.
+
+A primeira vez pode tardar un par de minutos, sobre todo dende un pendrive ou
+un cartafol de rede.
+
+ONDE QUEDAN OS TEUS DATOS (LEO)
+-------------------------------
+O cartafol portátil só leva o programa. Os teus datos NON viaxan con el:
+
+- O rexistro cifrado de correspondencias, as preferencias e o rexistro de
+  erros quedan en Documentos\Anonimizador DO EQUIPO onde o uses.
+- A clave do rexistro queda no Administrador de credenciais de Windows dese
+  equipo e usuario.
+
+Polo tanto, en cada equipo hai un rexistro distinto: os códigos PERSONA_ non
+coinciden entre equipos, e un documento anonimizado nun non se pode reverter
+noutro levando só este cartafol. Fai a copia de seguridade que explica o
+manual. Borrar o cartafol portátil non borra eses datos.
+
+Se no equipo xa está o Anonimizador instalado (Microsoft Store ou
+instalador), a versión portátil usa o MESMO rexistro. Non abras as dúas á vez.
+
+En equipos alleos ou compartidos lembra que o rexistro queda neles.
+
+SE NON ARRANCA
+--------------
+- Executa «Diagnostico.bat» e anota o erro. Tamén queda en
+  Documentos\Anonimizador\anonimizador.log.
+- Se o .zip chegou por internet ou por correo: antes de extraelo, clic dereito
+  sobre el > Propiedades > marca «Desbloquear» > Aceptar.
+- Mellor dende un disco local ou un pendrive ca dende un cartafol de rede.
+- A xanela usa Microsoft Edge WebView2 (incluído en Windows 11). Se falta, o
+  programa ofrece abrirse no navegador.
+- O programa non vai asinado: en equipos corporativos pode que informática teña
+  que autorizalo.
+
+LICENZAS
+--------
+Ver anonimizador-xuridico\AVISOS-TERCEIROS.md, LICENSE e
+LICENCIA-EUPL-1.2.txt. O paquete completo distribúese coa AGPL-3.0.
+Código fonte: https://github.com/jllfontan-bot/anonimizador-juridico

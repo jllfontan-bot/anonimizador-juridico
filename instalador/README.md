@@ -88,6 +88,30 @@ Ficheiros de `windows/`: `instalador.nsi`, `xerar_arbore_nsh.py`,
 `anonimizador.ico` e `asistente.bmp` con Pillow; ambos van versionados, non fai
 falta rexeneralos para construír).
 
+## Windows: versión portátil (sen instalar)
+
+```
+./instalador/crear-paquetes.sh windows-portable
+```
+
+Xera en `build/portable/` o cartafol `Anonimizador-Portatil-<versión>/`, o ficheiro
+`Anonimizador-Xuridico-Portatil-<VERSION>.zip` e o seu `.sha256`. É o árbore do
+instalador sen NSIS (non precisa `makensis`). **O único lanzador é o `.bat`:
+nos portátiles nunca se inclúe un `.vbs`.** Sen descargar nada, pódese montar
+a partir dun `.msix` xa publicado co mesmo `requirements.txt` (o código, os
+manuais e o lanzador cópianse sempre do repositorio):
+
+```
+python3 instalador/portable/montar_portable.py <paquete.msix> build/portable
+```
+
+Arrinca co `.bat` (en moitos equipos o VBScript está bloqueado), que amosa un
+aviso e unha barra de carga (`portable/arranque_portable.py` anota o progreso), e usa a
+mesma entrada, `anonimizador.arranque_windows`: **o rexistro
+cifrado queda en `Documentos\Anonimizador` do equipo e a clave no Administrador de
+credenciais; non viaxan co cartafol** (invariante da ubicación do rexistro). As
+instrucións para o usuario están en `portable/LEEME-PORTATIL*.txt`.
+
 ## Outros ficheiros
 
 - `LEEME.txt` / `LEEME.pdf` (galego) e `LEEME.es.txt` / `LEEME.es.pdf` (castelán) — nota de benvida (mesmo contido nos dous formatos;

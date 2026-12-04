@@ -66,6 +66,19 @@ class TestNomeEnOrdeInvertida(unittest.TestCase):
         self.assertEqual(_por_tipo_e_confianza(texto, "nome_en_orde_invertida", "alta"), [])
 
 
+    def test_o_titulo_de_columna_non_avisa(self):
+        for titulo in ("Apelidos, Nome", "APELLIDOS, NOMBRE", "Apellidos, Nombre DNI Ciclo Nota"):
+            with self.subTest(titulo=titulo):
+                texto = f"Listaxe provisional\n{titulo}\nPERSOA_000001 7,25"
+                self.assertEqual(_por_tipo_e_confianza(texto, "nome_en_orde_invertida", "alta"), [])
+
+    def test_un_nome_tras_o_titulo_de_columna_segue_avisando(self):
+        for texto in ("Apelidos, Nome\nPereiro Souto, Brais", "Apelidos, Nome Pereiro Souto, Brais 7,25"):
+            with self.subTest(texto=texto):
+                atopados = _por_tipo_e_confianza(texto, "nome_en_orde_invertida", "alta")
+                self.assertTrue(any("Pereiro Souto, Brais" in a for a in atopados), atopados)
+
+
 class TestNumeroSolto(unittest.TestCase):
     def test_detecta_numero_de_7_a_9_dixitos_solto(self):
         texto = "algo de contexto 34867809 mais contexto"

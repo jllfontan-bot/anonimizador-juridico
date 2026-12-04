@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import bisect
 import gc
+import io
 import os
 import re
 import shutil
@@ -39,7 +40,9 @@ from odf.svg import Title as TituloSvgOdt
 from odf.text import A as LigazonOdt
 from odf.text import P as ParagrafoOdt
 
-from . import codigos, etapas, follas_anonimizadas, idioma, imaxes, mosaic, ner, resolution
+from PIL import Image, UnidentifiedImageError
+
+from . import codigos, etapas, follas_anonimizadas, idioma, imaxes, mosaic, ner, nomes_ine, resolution
 from .categoria_especial import escanear_categoria_especial
 from .risco_residual import escanear_risco_residual
 from .pdf_estrutura import _limites_paxinas, gardar_pdf_estruturado
@@ -602,7 +605,75 @@ def _aplicar_substitucions_fillos_odt(pai, fillos: list, substitucions_locais: l
                 teletype.addTextToElement(fillo, novo)
 
 
-def _redactar_imaxes_docx(documento) -> None:
+_LADOS_MINIMOS_CON_TEXTO = (60, 16)  # píxeles (lado longo, lado curto): menos é unha icona
+
+
+def _clave_de_mencion(mencion: str) -> tuple:
+    """As mesmas palabras en calquera orde: "Pereiro Souto, Brais" é
+    "Brais Pereiro Souto"."""
+    return tuple(sorted(re.findall(r"\w+", nomes_ine.normalizar(mencion))))
+
+
+def _codigos_por_mencion(texto: str, substitucions: list | None) -> dict:
+    """{mención orixinal: código} das substitucións do texto do documento."""
+    return {
+        _clave_de_mencion(texto[a:b]): novo
+        for a, b, novo in substitucions or []
+    }
+
+
+def _redactar_texto_da_imaxe(datos: bytes, codigos_do_documento: dict) -> bytes | None:
+    """Anonimiza o que se LE nunha imaxe incrustada nun .docx/.odt (unha
+    captura pegada), no mesmo formato. Quen tamén sae no texto do documento
+    leva o seu código; o resto, a etiqueta xenérica (non pasa pola pantalla
+    de revisión nin polo rexistro). Devolve None se non hai nada que tapar
+    ou o formato non se pode ler (EMF, WMF, SVG)."""
+    try:
+        with Image.open(io.BytesIO(datos)) as imaxe:
+            formato, lados = imaxe.format, sorted(imaxe.size, reverse=True)
+    except (UnidentifiedImageError, OSError):
+        return None
+    sufixo = next((s for s, f in imaxes.FORMATOS.items() if f == formato), None)
+    if sufixo is None or any(lado < minimo for lado, minimo in zip(lados, _LADOS_MINIMOS_CON_TEXTO)):
+        return None
+
+    lingua = idioma.actual()
+    with DirectorioTemporal() as directorio:
+        entrada = Path(directorio) / f"entrada{sufixo}"
+        entrada.write_bytes(datos)
+        texto, contexto = imaxes.cargar(str(entrada))
+        try:
+            entidades, _ = ner.detectar(texto, celas=contexto.get("celas_datos_persoais"))
+            substitucions = []
+            for e in entidades:
+                if e.etiqueta == "PERSOA":
+                    etiqueta = "PERSONA" if lingua == "es" else "PERSOA"
+                elif e.etiqueta == "DNI_NIE":
+                    etiqueta = "DNI_NIE"
+                elif e.etiqueta in _ETIQUETA_REDACCION:
+                    etiqueta = idioma.etiqueta(_ETIQUETA_REDACCION[e.etiqueta], lingua)
+                else:
+                    continue
+                novo = codigos_do_documento.get(_clave_de_mencion(e.texto), f"[{etiqueta}]")
+                substitucions.append((e.inicio, e.fin, novo))
+            if not substitucions:
+                return None
+            substitucions = _clamp_substitucions_a_limites(substitucions, _limites_por_contexto(contexto))
+            saida = Path(directorio) / f"saida{sufixo}"
+            imaxes.gardar(contexto, _aplicar_substitucions_a_texto(texto, substitucions), str(saida), substitucions)
+            return saida.read_bytes()
+        finally:
+            contexto["documento"].close()
+
+
+def _redactar_imaxe_incrustada(datos: bytes, codigos_do_documento: dict) -> bytes | None:
+    """Texto lido na imaxe e, despois, códigos QR/de barras. None: queda igual."""
+    nova = _redactar_texto_da_imaxe(datos, codigos_do_documento)
+    sen_codigo = codigos.redactar_imaxe_se_ten_codigo(nova or datos)
+    return sen_codigo if sen_codigo is not None else nova
+
+
+def _redactar_imaxes_docx(documento, codigos_do_documento: dict | None = None) -> None:
     """Percorre TÓDALAS imaxes de TODO o paquete .docx -- `document.part.
     related_parts` só devolve as relacións DIRECTAS do documento
     principal, o que deixaría fóra imaxes en cabeceiras/pés de páxina
@@ -615,18 +686,18 @@ def _redactar_imaxes_docx(documento) -> None:
     for part in list(documento.part.package.iter_parts()):
         if not getattr(part, "content_type", "").startswith("image/"):
             continue
-        nova_imaxe = codigos.redactar_imaxe_se_ten_codigo(part.blob)
+        nova_imaxe = _redactar_imaxe_incrustada(part.blob, codigos_do_documento or {})
         if nova_imaxe is not None:
             part._blob = nova_imaxe
 
 
-def _redactar_imaxes_odt(documento) -> None:
+def _redactar_imaxes_odt(documento, codigos_do_documento: dict | None = None) -> None:
     """`documento.Pictures` (odfpy) garda cada imaxe incrustada coma
     {ruta: (tipo, bytes, mimetype)} -- tanto as que xa había ao cargar
     coma as engadidas de novo. Reescribir esa entrada xa abonda, non fai
     falta tocar os propios elementos `draw:image` do XML."""
     for ruta, (tipo, datos, mime) in list(documento.Pictures.items()):
-        nova_imaxe = codigos.redactar_imaxe_se_ten_codigo(datos)
+        nova_imaxe = _redactar_imaxe_incrustada(datos, codigos_do_documento or {})
         if nova_imaxe is not None:
             documento.Pictures[ruta] = (tipo, nova_imaxe, mime)
 
@@ -719,15 +790,16 @@ def gardar_documento_estruturado(
     # comentarios/anotacións de revisión -- nada disto forma parte de
     # ningún parágrafo nin substitución, así que se limpa á parte, SEMPRE
     # (mesmo principio ca en `pdf_estrutura._redactar_codigos_da_paxina`).
+    codigos_do_documento = _codigos_por_mencion("\n".join(textos_orixinais), substitucions)
     if contexto["tipo"] == "docx":
-        _redactar_imaxes_docx(contexto["documento"])
+        _redactar_imaxes_docx(contexto["documento"], codigos_do_documento)
         _limpar_hyperlinks_mailto_docx(contexto["documento"])
         _limpar_comentarios_docx(contexto["documento"])
         _limpar_metadatos_docx(contexto["documento"])
         _limpar_outras_partes_docx(contexto["documento"])
         _quitar_obxectos_incrustados_docx(contexto["documento"])
     else:
-        _redactar_imaxes_odt(contexto["documento"])
+        _redactar_imaxes_odt(contexto["documento"], codigos_do_documento)
         _limpar_anotacions_odt(contexto["documento"])
         _limpar_metadatos_odt(contexto["documento"])
         _limpar_outras_partes_odt(contexto["documento"])

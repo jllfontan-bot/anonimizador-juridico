@@ -111,14 +111,24 @@ def _establecer_identidade_windows() -> None:
 
 def _comando_de_relanzamento() -> tuple[str, str | None] | None:
     """(comando, icona) co que Windows debe reabrir o programa dende a barra
-    de tareas, ou `None` se non é unha instalación (desenvolvemento)."""
+    de tareas, ou `None` se non é unha instalación (desenvolvemento).
+
+    A instalación trae o lanzador `.vbs`; a versión portátil, só o `.bat`."""
     instalacion = Path(__file__).resolve().parents[3]
     lanzador = instalacion / "Iniciar-Anonimizador.vbs"
-    if not lanzador.is_file():
-        return None
-    wscript = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "wscript.exe"
+    system32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+    if lanzador.is_file():
+        wscript = system32 / "wscript.exe"
+        comando = f'"{wscript}" "{lanzador}"'
+    else:
+        lanzador = instalacion / "Iniciar-Anonimizador.bat"
+        if not lanzador.is_file():
+            return None
+        # comiñas dobradas: cmd /c quita as de fóra e a ruta aguanta espazos, & e parénteses
+        cmd = system32 / "cmd.exe"
+        comando = f'"{cmd}" /c ""{lanzador}""'
     icona = instalacion / "anonimizador.ico"
-    return f'"{wscript}" "{lanzador}"', (f"{icona},0" if icona.is_file() else None)
+    return comando, (f"{icona},0" if icona.is_file() else None)
 
 
 def _configurar_boton_da_barra(hwnd: int) -> bool:

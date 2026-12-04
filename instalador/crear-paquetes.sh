@@ -6,7 +6,8 @@
 # ordenador de destino nin precisar conexión a internet: Python, Tesseract
 # (OCR) coas súas bibliotecas, e tódolos paquetes de Python.
 #
-# Uso: ./instalador/crear-paquetes.sh [windows]
+# Uso: ./instalador/crear-paquetes.sh [windows|windows-portable]
+# (windows-portable: .zip que se usa sen instalar, en build/portable/; non precisa makensis)
 # Saída: Anonimizador-Xuridico-Instalador-<VERSION>.exe (na raíz do
 #        repositorio): instalador gráfico NSIS con barra de progreso,
 #        desinstalador e entrada en "Aplicacións instaladas" -- ver
@@ -443,6 +444,16 @@ xerar_windows() {
 }
 
 # ---------------------------------------------------------------------
+# Windows portátil: o mesmo árbore nun .zip, sen instalador
+# ---------------------------------------------------------------------
+
+xerar_windows_portable() {
+    log "== Windows portátil =="
+    montar_staging_windows
+    python3 "$INSTALADOR/portable/montar_portable.py" "$BUILD/staging-windows" "$BUILD/portable"
+}
+
+# ---------------------------------------------------------------------
 # macOS: zip con Python e Tesseract para Intel e Apple Silicon e os
 # wheels locais; instalar-mac.command crea o .venv sen internet
 # (recuperado do commit cae45ed^, que o retirara do repo público)
@@ -524,8 +535,8 @@ xerar_msix() {
 
 OBXECTIVO="${1:-todo}"
 case "$OBXECTIVO" in
-    windows|windows-conversor|msix|msix-conversor|mac|mac-conversor|todo) ;;
-    *) echo "Uso: $0 [windows|windows-conversor|msix|msix-conversor|mac|mac-conversor]"; exit 1 ;;
+    windows|windows-portable|windows-conversor|msix|msix-conversor|mac|mac-conversor|todo) ;;
+    *) echo "Uso: $0 [windows|windows-portable|windows-conversor|msix|msix-conversor|mac|mac-conversor]"; exit 1 ;;
 esac
 
 asegurar_ferramentas
@@ -540,6 +551,7 @@ case "$OBXECTIVO" in
     mac) xerar_mac ;;
     mac-conversor) xerar_mac conversor ;;
     windows-conversor) xerar_windows conversor ;;
+    windows-portable) xerar_windows_portable ;;
     *) xerar_windows ;;
 esac
 

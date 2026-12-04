@@ -636,6 +636,25 @@ def _paxina_pdf(pagina, info, anon: str, locais: list | None) -> str:
     return "\n\n".join(p for p in partes if p)
 
 
+def _xuntar_filas_de_captura(info, anon: str, locais: list | None) -> str:
+    """Nunha captura cada columna é un anaco con liña propia (`ocr_captura`,
+    para que tapar un nome non leve o rótulo do lado). No .md as celas dunha
+    mesma fila van na mesma liña. Cambia un salto por un espazo: as
+    posicións non se moven."""
+    desprazamentos = _Desprazamentos(locais or [])
+    saida = list(anon)
+    for p, q in zip(info.palabras, info.palabras[1:]):
+        if not (p.captura and q.captura and q.inicio == p.fin + 1 and info.texto[p.fin] == "\n"):
+            continue
+        centro = (q.rect[1] + q.rect[3]) / 2
+        if q.rect[0] < p.rect[2] or abs(centro - (p.rect[1] + p.rect[3]) / 2) > 0.5 * (p.rect[3] - p.rect[1]):
+            continue
+        i = desprazamentos.anon(p.fin, final=False)
+        if i < len(saida) and saida[i] == "\n":
+            saida[i] = " "
+    return "".join(saida)
+
+
 def _pdf(contexto: dict, texto_final: str, substitucions: list | None, marcar_paxinas: bool) -> str:
     paxinas = contexto["paxinas"]
     partes = texto_final.split(SEPARADOR_PAXINAS)
@@ -653,6 +672,8 @@ def _pdf(contexto: dict, texto_final: str, substitucions: list | None, marcar_pa
             locais = [(s - inicio, f - inicio, n) for s, f, n in substitucions if inicio <= s and f <= fin]
             if _aplicar_substitucions_a_texto(info.texto, locais) != anon:
                 locais = None
+        if substitucions is None or locais is not None:
+            anon = _xuntar_filas_de_captura(info, anon, locais)
         corpo = _paxina_pdf(documento[i] if documento is not None else None, info, anon, locais)
         if marcar_paxinas:
             saida.append(f"<!-- {idioma.t('copia_md.paxina', n=i + 1)} -->" + ("\n\n" + corpo if corpo else ""))

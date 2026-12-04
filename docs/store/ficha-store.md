@@ -33,6 +33,9 @@ Partner Center pedirá una ficha para cada uno.
   en el navegador del sistema, y únicamente si el usuario los pulsa.
 - Resultado esperado: apta para todos los públicos (PEGI 3 / equivalente).
 
+**Logotipos de la ficha** (subir en cada idioma): `instalador/msix/logo/Store_ficha_300x300.png` (logotipo 1:1)
+y `instalador/msix/logo/Store_destacada_1920x1080.png` (imagen destacada 16:9).
+
 ## Store listing (es-ES)
 
 **Nombre:** Anonimizador jurídico
@@ -74,7 +77,10 @@ Desarrollado con la ayuda de Claude, la inteligencia artificial de Anthropic. El
 AGRADECIMIENTOS
 A José Manuel Piñeiro, por sus ideas, aportaciones y correcciones para llevar a buen término esta aplicación.
 
-**Novedades de esta versión (1.2.1):**
+**Novedades de esta versión (1.2.2):**
+Corrección importante. En las tablas guardadas como texto o en .csv, y en las hojas de cálculo sin una cabecera reconocida, apellidos, nombres y DNI repartidos en columnas podían quedar a la vista; ahora esas columnas se detectan por la cabecera o por su contenido (sin una cabecera útil, con ayuda de las listas de nombres del INE). En las capturas de pantalla y otras imágenes digitales, solas o dentro de un PDF, podían quedar nombres sin tapar; ahora se leen con varias pasadas y sin mezclar columnas. Las fotos y los escaneos se leen como antes, y una captura tarda bastante más (unos 13 segundos en lugar de 3). En .docx y .odt, el texto de las imágenes insertadas no se anonimizaba; ahora sí, pero no pasa por la pantalla de revisión: compruébalas en el resultado. Si anonimizaste archivos de ese tipo con una versión anterior, revísalos o anonimízalos de nuevo. Además, icono y logotipo nuevos. Revisa siempre el resultado: ninguna detección automática lo encuentra todo.
+
+**Novedades de la versión 1.2.1:**
 Corrección importante en PDF: en los documentos cuyas letras están dibujadas como trazos (por ejemplo, algunos certificados, diplomas o documentos de diseño) y que además tienen algo de texto normal, como el sello de una firma, nombres, DNI y otros datos podían quedar a la vista sin ningún aviso, y la copia en Markdown (.md) tampoco recogía esa parte. Ahora ese texto se lee con reconocimiento de texto (OCR) y se anonimiza. Cuando hay un dato en él, la página se guarda como imagen, con el dato borrado: se ve igual, pero su texto ya no se puede seleccionar ni buscar. Además, ahora quita las firmas manuscritas que detecta en PDF e imágenes (pegadas, escaneadas o dibujadas) y escribe en su lugar [SINATURA]. Esa detección es aproximada: puede escaparse alguna, sobre todo en tinta negra y sin un «Fdo.» o un nombre cerca, o quitarse un dibujo que se le parezca. Si anonimizaste archivos PDF o imágenes con una versión anterior, revísalos o anonimízalos de nuevo. También: en las hojas de cálculo, el texto que no se ve cuenta ahora como contenido oculto; un .pdf que no es un PDF ya no cierra el programa, y un registro que no se puede abrir muestra su aviso en vez de un error. El reconocimiento de texto puede no leer algunos rótulos o titulares: revisa siempre el resultado, ninguna detección automática lo encuentra todo.
 
 **Novedades de la versión 1.2.0:**
@@ -164,7 +170,10 @@ Desenvolvido coa axuda de Claude, a intelixencia artificial de Anthropic. O prog
 AGRADECEMENTOS
 A José Manuel Piñeiro, polas súas ideas, achegas e correccións para levar a bo termo esta aplicación.
 
-**Novidades desta versión (1.2.1):**
+**Novidades desta versión (1.2.2):**
+Corrección importante. Nas táboas gardadas como texto ou en .csv, e nas follas de cálculo sen unha cabeceira recoñecida, apelidos, nomes e DNI repartidos en columnas podían quedar á vista; agora esas columnas detéctanse pola cabeceira ou polo seu contido (sen unha cabeceira útil, coa axuda das listas de nomes do INE). Nas capturas de pantalla e outras imaxes dixitais, soas ou dentro dun PDF, podían quedar nomes sen tapar; agora lense con varias pasadas e sen mesturar columnas. As fotos e os escaneos lense coma antes, e unha captura tarda bastante máis (uns 13 segundos no canto de 3). En .docx e .odt, o texto das imaxes inseridas non se anonimizaba; agora si, pero non pasa pola pantalla de revisión: compróbaas no resultado. Se anonimizaches ficheiros dese tipo cunha versión anterior, revísaos ou anonimízaos de novo. Ademais, icona e logotipo novos. Revisa sempre o resultado: ningunha detección automática o atopa todo.
+
+**Novidades da versión 1.2.1:**
 Corrección importante en PDF: nos documentos coas letras debuxadas como trazos (por exemplo, algúns certificados, diplomas ou documentos de deseño) e que ademais teñen algo de texto normal, como o selo dunha sinatura, nomes, DNI e outros datos podían quedar á vista sen ningún aviso, e a copia en Markdown (.md) tampouco recollía esa parte. Agora ese texto lese con recoñecemento de texto (OCR) e anonimízase. Cando hai un dato nel, a páxina gárdase como imaxe, co dato borrado: vese igual, pero o seu texto xa non se pode seleccionar nin buscar. Ademais, agora quita as sinaturas manuscritas que detecta en PDF e imaxes (pegadas, escaneadas ou debuxadas) e escribe no seu lugar [SINATURA]. Esa detección é aproximada: pode escaparse algunha, sobre todo en tinta negra e sen un «Asdo.» ou un nome cerca, ou quitarse un debuxo que se lle pareza. Se anonimizaches ficheiros PDF ou imaxes cunha versión anterior, revísaos ou anonimízaos de novo. Tamén: nas follas de cálculo, o texto que non se ve conta agora como contido agochado; un .pdf que non é un PDF xa non pecha o programa, e un rexistro que non se abre amosa o seu aviso no canto dun erro. O recoñecemento de texto pode non ler algúns rótulos ou titulares: revisa sempre o resultado, ningunha detección automática o atopa todo.
 
 **Novidades da versión 1.2.0:**

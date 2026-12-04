@@ -165,9 +165,10 @@ def _sen_retornos(texto: str) -> str:
 
 
 def _celas_datos_persoais(texto: str, pezas: list) -> list:
-    """`CelaDatoPersoal` das columnas con cabeceira de dato persoal, folla a
-    folla. A cabeceira búscase nas primeiras filas con texto."""
-    from .taboas_pdf import CABECEIRA, CelaDatoPersoal, papel_da_cabeceira
+    """`CelaDatoPersoal` das columnas de dato persoal, folla a folla: pola
+    cabeceira (búscase nas primeiras filas con texto) e, nas columnas das
+    que non di nada ou se non a hai, polo contido (`papeis_da_taboa`)."""
+    from .taboas_pdf import CABECEIRA, CelaDatoPersoal, papeis_da_taboa, papel_da_cabeceira
 
     celas = []
     por_folla: dict = {}
@@ -183,10 +184,21 @@ def _celas_datos_persoais(texto: str, pezas: list) -> list:
             if papeis:
                 fila_cabeceira = fila
                 break
-        if fila_cabeceira is None:
+        desde = orde if fila_cabeceira is None else orde[orde.index(fila_cabeceira):]
+        ancho = 1 + max(p.columna for fila in desde for p in filas[fila])
+        valores = []
+        for fila in desde:
+            valores.append([""] * ancho)
+            for p in filas[fila]:
+                valores[-1][p.columna] = texto[p.inicio:p.fin]
+        extra, primeira = papeis_da_taboa(valores) if len(valores) > 1 else ([], 1)
+        papeis = {**{c: papel for c, papel in enumerate(extra) if papel}, **papeis}
+        if not papeis:
             continue
+        if fila_cabeceira is None and primeira:
+            fila_cabeceira = orde[0]
         for fila in orde:
-            if fila < fila_cabeceira:
+            if fila_cabeceira is not None and fila < fila_cabeceira:
                 continue
             for peza in filas[fila]:
                 papel = papeis.get(peza.columna)

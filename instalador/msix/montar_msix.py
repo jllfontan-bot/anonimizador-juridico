@@ -18,7 +18,8 @@ para IA, unha aplicación propia na Store co mesmo árbore: o seu manifesto
 (`AppxManifest-conversor.xml`), a súa versión (`conversor.VERSION`) e a súa
 icona.
 
-Precisa Pillow (as iconas debúxanse con instalador/windows/xerar_icona.py).
+As iconas do anonimizador son as de instalador/msix/logo/. As do conversor
+debúxanse con instalador/windows/xerar_icona.py (precisa Pillow).
 """
 import re
 import shutil
@@ -31,7 +32,10 @@ sys.path.insert(0, str(RAIZ / "instalador" / "windows"))
 
 from PIL import Image  # noqa: E402
 
-from xerar_icona import debuxar, debuxar_conversor  # noqa: E402
+from xerar_icona import debuxar_conversor  # noqa: E402
+
+_LOGO = AQUI / "logo"  # imaxes aprobadas (pórtico en branco, co nome)
+_ICONAS = ("Square44x44Logo.png", "Square150x150Logo.png", "StoreLogo.png", "Wide310x150Logo.png")
 
 # - o lanzador do instalador clásico;
 # - a plantilla DESEMPAQUETADA de python-docx (leva un `[Content_Types].xml`,
@@ -44,7 +48,8 @@ _NOMES_DO_PAQUETE = {"[content_types].xml", "appxblockmap.xml", "appxsignature.p
 _PTH = "..\\..\\..\\..\\anonimizador-xuridico\\src\n"
 
 
-# app -> (manifesto, función que le a versión a.b.c, icona)
+# app -> (manifesto, función que le a versión a.b.c, icona: función que a
+# debuxa ou cartafol coas imaxes xa feitas)
 def _version_anonimizador() -> str:
     return (RAIZ / "VERSION").read_text(encoding="utf-8").strip()
 
@@ -58,7 +63,7 @@ def _version_conversor() -> str:
 
 
 APPS = {
-    "anonimizador": ("AppxManifest.xml", _version_anonimizador, debuxar),
+    "anonimizador": ("AppxManifest.xml", _version_anonimizador, _LOGO),
     "conversor": ("AppxManifest-conversor.xml", _version_conversor, debuxar_conversor),
 }
 
@@ -93,8 +98,13 @@ def nomes_invalidos(cartafol: Path) -> list[str]:
     return malos
 
 
-def iconas(assets: Path, debuxar_icona=debuxar) -> None:
+def iconas(assets: Path, orixe=_LOGO) -> None:
     assets.mkdir(parents=True, exist_ok=True)
+    if isinstance(orixe, Path):
+        for nome in _ICONAS:
+            shutil.copyfile(orixe / nome, assets / nome)
+        return
+    debuxar_icona = orixe
     icona = debuxar_icona()
 
     def cadrada(nome, lado):

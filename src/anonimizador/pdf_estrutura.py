@@ -43,7 +43,7 @@ import fitz  # PyMuPDF
 import numpy as np
 import pytesseract
 
-from . import idioma, sen_consola, sinaturas_manuscritas, taboas_pdf
+from . import idioma, ocr_captura, sen_consola, sinaturas_manuscritas, taboas_pdf
 
 # Sen consolas que parpadeen en Windows (ver `sen_consola.py`).
 sen_consola.aplicar()
@@ -107,6 +107,7 @@ class _PalabraPaxina:
     # texto de escaneo) que un OCR duplica. Alí hai que tapar o rectángulo
     # enteiro; nas demais (texto vectorial) chega con recortar.
     ocr: bool = False
+    captura: bool = False  # lida por `ocr_captura`: letra pequena
 
 
 @dataclass
@@ -1003,6 +1004,37 @@ def _texto_semella_real(texto: str, sen_tounicode: bool) -> bool:
     return sum(1 for c in letras if c in _VOGAIS) / len(letras) >= limiar
 
 
+def _ocr_de_imaxe(pagina: "fitz.Page", zona: "fitz.Rect | None", id_zona: int, capturas: set,
+                  segunda_pasada: bool = False) -> list:
+    """OCR dunha zona con imaxe (`None`: a páxina enteira). Se é unha captura
+    ou outra imaxe dixital, coa lectura de `ocr_captura`; os rectángulos
+    desas palabras anótanse en `capturas`."""
+    items = _items_ocr(pagina, zona, id_zona, segunda_pasada=segunda_pasada)
+    if items and items[0][4] != _rotacion_visual(pagina):
+        return items  # texto xirado: só o xestiona a lectura de sempre
+    clip = None
+    if zona is not None:
+        zona = (fitz.Rect(zona) + (-_MARXE_ZONA_OCR, -_MARXE_ZONA_OCR, _MARXE_ZONA_OCR, _MARXE_ZONA_OCR)
+                ) & _rect_visible_sen_rotar(pagina)
+        clip = fitz.Rect(zona * pagina.rotation_matrix).normalize()
+    matriz = fitz.Matrix(_DPI_OCR / 72, _DPI_OCR / 72)
+    pix = pagina.get_pixmap(matrix=matriz, clip=clip, alpha=False, colorspace=fitz.csRGB)
+    if not pix.width or not pix.height:
+        return items
+    rgb = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, 3).copy()
+    alturas = [(i[3][3] - i[3][1]) * _DPI_OCR / 72 for i in items if len(i[0]) > 2]
+    anacos = ocr_captura.ler(rgb, float(np.median(alturas)) if len(alturas) >= 3 else None)
+    if anacos is None:
+        return items
+    novos = []
+    for n, anaco in enumerate(anacos):
+        for _, x0, y0, x1, y1, texto in anaco:
+            rect = tuple(_rect_pixmap_a_paxina(pagina, pix, matriz, x0, y0, x1, y1))
+            capturas.add(rect)
+            novos.append((texto, ("ocr", id_zona, "captura", n), "0", rect, _rotacion_visual(pagina)))
+    return novos
+
+
 def _extraer_paxina(pagina: "fitz.Page") -> _PaxinaPdf:
     """Texto + posición de cada palabra dunha páxina: SEMPRE o texto nativo
     (visible ou non -- A6: un "DNI 12345678Z" invisible ou en branco nunha
@@ -1012,6 +1044,7 @@ def _extraer_paxina(pagina: "fitz.Page") -> _PaxinaPdf:
     só das súas zonas con imaxe (A4) ou con trazos vectoriais densos
     (A25) se o ten e é bo."""
     nativos = _items_nativos(pagina)
+    capturas = set()  # rectángulos das palabras lidas por `ocr_captura`
     texto_nativo = pagina.get_text().strip()
     if len(texto_nativo) < _LONGO_ABONDO or not _texto_semella_real(
         texto_nativo, _fontes_sen_tounicode(pagina)
@@ -1019,7 +1052,9 @@ def _extraer_paxina(pagina: "fitz.Page") -> _PaxinaPdf:
         # Consérvase tamén o texto nativo (aínda que sexa lixo): pode
         # levar contido invisible que o OCR non ve (A6), e o lixo á vista
         # na pantalla de revisión é a pista de que esta páxina viña rota.
-        ocr = _items_ocr(pagina, segunda_pasada=bool(_camiños_de_texto(pagina)))
+        segunda = bool(_camiños_de_texto(pagina))
+        ocr = (_ocr_de_imaxe(pagina, None, 0, capturas, segunda_pasada=segunda) if _zonas_con_imaxe(pagina)
+               else _items_ocr(pagina, segunda_pasada=segunda))
     else:
         ocr = []
         zonas_imaxe = _zonas_con_imaxe(pagina)
@@ -1038,13 +1073,23 @@ def _extraer_paxina(pagina: "fitz.Page") -> _PaxinaPdf:
             if (so_debuxos and not any(zona.intersects(c) for c in camiños)
                     and sum(fitz.Rect(n[3]).intersects(zona) for n in nativos) >= _NATIVAS_MAXIMAS_ZONA_VECTORIAL):
                 continue
-            ocr.extend(_items_ocr(
-                pagina, zona, i, _CONFIANZA_OCR_MINIMA if so_debuxos else 0,
-                segunda_pasada=any(zona.intersects(c) for c in camiños),
-            ))
+            segunda = any(zona.intersects(c) for c in camiños)
+            if so_debuxos:
+                ocr.extend(_items_ocr(pagina, zona, i, _CONFIANZA_OCR_MINIMA, segunda_pasada=segunda))
+            else:
+                ocr.extend(_ocr_de_imaxe(pagina, zona, i, capturas, segunda_pasada=segunda))
     invisibles = _rects_texto_invisible(pagina) if ocr else []
     texto, palabras = _ensamblar_texto(_fusionar_ocr_con_nativos(nativos, ocr, invisibles))
-    return _PaxinaPdf(texto=texto, palabras=palabras)
+    celas = []
+    if capturas:
+        for palabra in palabras:
+            palabra.captura = tuple(palabra.rect) in capturas
+        celas = [
+            c for c in ocr_captura.celas(
+                texto, [(p.inicio, p.fin, p.rect) for p in palabras if p.captura])
+            if any(p.captura and p.inicio < c.pezas[0][1] and p.fin > c.pezas[0][0] for p in palabras)
+        ]
+    return _PaxinaPdf(texto=texto, palabras=palabras, celas=celas)
 
 
 def _e_estrutura_rota(erro: Exception) -> bool:
@@ -1097,10 +1142,15 @@ def cargar_pdf_estruturado(ruta: str | None, documento: "fitz.Document | None" =
         if aviso is not None:
             aviso(i, len(documento))
         paxina = _extraer_paxina(pagina)
+        celas_de_captura = paxina.celas
         paxina.celas, papeis_herdados, filas_usadas = taboas_pdf.celas_da_paxina(
             pagina, paxina.texto, paxina.palabras, papeis_herdados, filas
         )
         filas += filas_usadas
+        # Filas propias, para que non se unan coas das táboas do PDF.
+        for n, cela in enumerate(celas_de_captura):
+            cela.fila = 10**9 + i * 10**5 + n
+        paxina.celas = paxina.celas + celas_de_captura
         paxinas.append(paxina)
 
     texto_conxunto = SEPARADOR_PAXINAS.join(p.texto for p in paxinas)
@@ -1149,8 +1199,15 @@ def _rects_das_palabras_no_intervalo(palabras: list, inicio: int, fin: int) -> l
 _TOLERANCIA_ALTURA_VECIÑA = 2.2  # veces a altura das veciñas, como máximo
 
 
+# 4 pt é o mínimo lexible en papel; nunha captura (a páxina mide píxeles x
+# 72/300) 4 pt son 17 píxeles e o código pisaba o texto veciño.
+_TAMANO_MINIMO_CODIGO = 4.0
+_TAMANO_MINIMO_CAPTURA = 1.5
+
+
 def _inserir_texto_axustado(
     pagina: "fitz.Page", rect: "fitz.Rect", texto: str, rotacion: int = 0, altura_veciña: float | None = None,
+    tamano_minimo: float = 4.0,
 ) -> None:
     """Insire `texto` dentro de `rect` (o rectángulo redactado), partindo
     dun tamaño de letra estimado a partir do LADO PERPENDICULAR á lectura
@@ -1178,7 +1235,7 @@ def _inserir_texto_axustado(
     # 4 pt é o mínimo lexible, pero nunca máis grande có propio texto
     # substituído: nunha lenda de plano a 1,5 pt un código a 4 pt tapaba as
     # celas veciñas (corpus web, caixetín dun plano do DOG).
-    minimo = min(4.0, max(lado_perpendicular, 1.0))
+    minimo = min(tamano_minimo, max(lado_perpendicular, 1.0))
     fontsize = max(lado_perpendicular * 0.75, minimo)
     if altura_veciña:
         fontsize_veciño = altura_veciña * 0.75
@@ -1505,7 +1562,8 @@ def _redactar_e_reescribir_paxina(pagina: "fitz.Page", substitucions_locais: lis
             ampliado, hai_trazos_grandes = _ampliar_con_trazos(rect, trazos)
             (prudentes if hai_trazos_grandes else agresivos).append(ampliado)
             datos.append(fitz.Rect(rect))
-        rects_por_substitucion.append((rect_insercion, novo, rotacion, altura_veciña))
+        minimo = _TAMANO_MINIMO_CAPTURA if any(p.captura for p in tocadas) else _TAMANO_MINIMO_CODIGO
+        rects_por_substitucion.append((rect_insercion, novo, rotacion, altura_veciña, minimo))
 
     if not rects_por_substitucion:
         return
@@ -1518,8 +1576,8 @@ def _redactar_e_reescribir_paxina(pagina: "fitz.Page", substitucions_locais: lis
     else:
         _redactar_rects(pagina, agresivos, prudentes)
 
-    for rect_total, novo, rotacion, altura_veciña in rects_por_substitucion:
-        _inserir_texto_axustado(pagina, rect_total, novo, rotacion, altura_veciña)
+    for rect_total, novo, rotacion, altura_veciña, minimo in rects_por_substitucion:
+        _inserir_texto_axustado(pagina, rect_total, novo, rotacion, altura_veciña, minimo)
 
 
 # Erro real atopado nunha auditoría (A23): nunha páxina densa (76 liñas a
