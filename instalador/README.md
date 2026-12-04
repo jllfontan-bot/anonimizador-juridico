@@ -79,6 +79,8 @@ desinstalador non a toca.
 amosará o aviso "Windows protexeu o seu PC" (Máis información > Executar de
 todos modos) ata que se compre un certificado de sinatura.
 
+**Smart App Control.** Con Smart App Control (Control intelixente de aplicacións de Windows 11) activado, os binarios sen sinatura dependen da reputación de cada hash na nube de Microsoft: comprobado o 04/12/2026 no portátil MSI, SAC bloqueou o `.exe` do Anonimizador 1.2.2 enteiro e, no Reductor 1.4.2 instalado co seu `.exe`, o `runtime/tesseract/bin/archive.dll` (OCR), mentres que o `archive.dll` dunha compilación anterior de conda-forge (mesma libarchive 3.8.11, outro hash) pasaba. O `tesseract` de conda-forge non vai fixado, así que cada build pode cambiar ese hash. O paquete da Store funciona porque Microsoft o reasina; un MSIX asinado co certificado de proba tamén se bloquea. Solucións: certificado Authenticode dunha CA pública (OV) para asinar `.exe` e `.dll`, ou indicar que con SAC só vale a Store (o que fan a guía 02 e o LEEME do portátil).
+
 Requírese Windows de 64 bits. A xanela do programa usa o compoñente
 Microsoft Edge WebView2 (vén con Windows 11); se falta, o instalador avisa e o
 programa ofrece abrirse no navegador.

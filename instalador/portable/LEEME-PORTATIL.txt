@@ -46,6 +46,11 @@ SE NON ARRANCA
   programa ofrece abrirse no navegador.
 - O programa non vai asinado: en equipos corporativos pode que informática teña
   que autorizalo.
+- Windows 11 co «Control intelixente de aplicacións» (Smart App Control)
+  activado pode bloquear partes do programa sen sinatura, sobre todo a lectura
+  de capturas e imaxes (OCR); non se pode autorizar só para este programa.
+  Nese equipo usa a versión da Microsoft Store (asinada por Microsoft).
+  Para velo: Seguranza de Windows > Control de aplicacións e navegador.
 
 LICENZAS
 --------
