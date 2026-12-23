@@ -534,6 +534,11 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
   desta versión (un `.csv` ancho, que xa fallaba en novembro, e unha proba só para Mac e Linux).
 - Sen probar: o paquete instalado (o Control intelixente de aplicacións bloquea o asinado con certificado de proba); un Windows que de
   verdade non teña Visual C++; repetir alí os códigos `0xC00000FD`/`0xC0000409` (co límite de memoria desta proba saíu `1`).
+- **Máquina virtual (Windows 11 ARM 26H2, Control intelixente desactivado), 23/12, co paquete 1.2.3 sen instalar:** OCR co seu propio
+  Tesseract; sen memoria, rexeita e para en 3 de 6 (`OCR-1`, `OCR-C000009A`); sen límite, 6 de 6; 4 peches da xanela real, saída 0.
+  O `msvcp140.dll` do sistema alí é o 14.24: a 1.2.2 usa ese, a 1.2.3 o seu. Ningunha biblioteca do paquete 1.2.2 ten o fallo coñecido
+  dos `std::mutex` cun `msvcp140` vello, así que esa DLL **non** explica os peches de Partner Center.
+  Ten instalada a 1.2.2 da Store e o seu cartafol Documentos é o do Mac: instalar a 1.2.3 substituiríaa. Sen facer.
 - Pendente: o Reductor de tokens (outro repo) chama a Tesseract igual e precisa o mesmo arranxo; os manuais en PDF non falan do informe.
 - Resto no portátil: `C:\Users\Public\Documents\proba-1.2.3-23-12` (borrar co permiso do usuario).
 - Seguinte, co si do usuario: levar a `main` (a Store enlaza alí a política de privacidade) e enviar á Store, mellor con despregue gradual. Modelo: Sonnet · Esforzo: medio.
