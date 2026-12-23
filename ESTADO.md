@@ -543,7 +543,6 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
   reabrir, sen procesos soltos e con «saída normal». Rexistro de correspondencias sen cambios. Volveuse á instantánea (1.2.2 da Store,
   sen certificado) e borráronse a instantánea e os ficheiros de proba.
 - Pendente: o Reductor de tokens (outro repo) chama a Tesseract igual e precisa o mesmo arranxo; os manuais en PDF non falan do informe.
-- Resto no portátil: `C:\Users\Public\Documents\proba-1.2.3-23-12` (borrar co permiso do usuario).
 - **Enviada a certificación o 23/12/2026 (envío 9), co si do usuario:** `Anonimizador-juridico-1.2.3.0-x64.msix`, para todos os
   usuarios (sen despregue gradual: con tan poucos equipos afectados, o 10 % atrasaría o arranxo e diría pouco). Publícase soa ao
   aprobar. Novidades es-ES e gl-ES iguais ás do repo; prezo, propiedades, idades e opcións sen cambios.
