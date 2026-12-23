@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from . import consola, copia_md, follas_anonimizadas, idioma
+from .lector_imaxes import OcrFallido
 from .pipeline import ZipRexeitado, anonimizar_e_gardar, gardar_zip_preparado, preparar_zip, ruta_saida_por_defecto
 from .registry import RexistroCorrespondencias, substituir_con_reintentos
 
@@ -151,7 +152,11 @@ def main():
                     print(f"  {nome} -- {idioma.t('zip.motivo.' + motivo)}")
             return
 
-        texto_anon, informe = anonimizar_e_gardar(args.entrada, saida, rexistro, copia_md=args.markdown)
+        try:
+            texto_anon, informe = anonimizar_e_gardar(args.entrada, saida, rexistro, copia_md=args.markdown)
+        except OcrFallido as e:
+            print(f"Non se anonimizou {args.entrada}: {e}", file=sys.stderr)
+            sys.exit(1)
         if not saida_explicita:
             saida_final = ruta_saida_por_defecto(
                 args.entrada,

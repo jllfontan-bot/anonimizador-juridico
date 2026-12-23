@@ -181,15 +181,23 @@ descargar_licenzas_python() {
 descargar_tesseract() {
     # $1 = plataforma conda   $2 = cartafol destino cacheado
     local plataforma="$1" destino="$2"
+    # Versións fixadas (hoxe só Windows): sen isto, cada build podía levar
+    # outro Tesseract, sen probar.
+    local fixado="$INSTALADOR/bundle/tesseract-$plataforma.txt" selo="$destino.fixado"
+    [ -f "$fixado" ] || fixado=/dev/null
     # licenzas/ é a última peza: un caché sen ela é dunha versión anterior
-    # do script e refaise
-    if [ -d "$destino/licenzas" ]; then return; fi
+    # do script e refaise; tamén se cambiaron as versións fixadas
+    if [ -d "$destino/licenzas" ] && cmp -s "$fixado" "$selo"; then return; fi
     rm -rf "$destino"
     log "Construíndo o paquete mínimo de Tesseract ($plataforma)..."
 
     local env="$CACHE/runtime/_env_$plataforma"
     rm -rf "$env"
-    "$MICROMAMBA" create -p "$env" -c conda-forge --platform "$plataforma" -y -q tesseract >/dev/null
+    if [ "$fixado" != /dev/null ]; then
+        "$MICROMAMBA" create -p "$env" --platform "$plataforma" -y -q --file "$fixado" >/dev/null
+    else
+        "$MICROMAMBA" create -p "$env" -c conda-forge --platform "$plataforma" -y -q tesseract >/dev/null
+    fi
 
     mkdir -p "$destino/bin" "$destino/tessdata"
 
@@ -209,6 +217,7 @@ descargar_tesseract() {
     # textos de licenza dos paquetes de conda dos que saíu cada DLL (non se
     # instalan no contorno, quedan na caché de micromamba)
     python3 "$INSTALADOR/bundle/licenzas_conda.py" "$env" "$destino" "$destino/licenzas"
+    cat "$fixado" > "$selo"
     rm -rf "$env"
 }
 
@@ -388,6 +397,14 @@ montar_staging_windows() {
     cp -R "$CACHE/runtime/python-windows-licenzas" "$stage/runtime/python/licenzas"
     cp -Rc "$CACHE/runtime/tesseract-windows" "$stage/runtime/tesseract" 2>/dev/null \
         || { rm -rf "$stage/runtime/tesseract"; cp -R "$CACHE/runtime/tesseract-windows" "$stage/runtime/tesseract"; }
+    # PyMuPDF e spaCy precisan msvcp140.dll e o Python portátil non a trae: sen
+    # o Visual C++ instalado o programa non arrincaba, e cun vello usábase esa.
+    # Van as tres xuntas, da mesma versión, canda python.exe (búscase aí antes
+    # ca en System32).
+    local dll
+    for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+        cp "$stage/runtime/tesseract/bin/$dll" "$stage/runtime/python/$dll"
+    done
     python3 "$INSTALADOR/bundle/montar_site_packages.py" "$stage/runtime/python/Lib/site-packages" \
         "$CACHE/wheels/windows" "$CACHE/wheels/_sdist_wheels" "$CACHE/wheels/_odfpy" \
         "$CACHE/wheels/_pywebview" "$CACHE/wheels/_modelo"

@@ -8,6 +8,7 @@ segue a correr só en 127.0.0.1 coma sempre.
 
 from __future__ import annotations
 
+import faulthandler
 import os
 import sys
 import threading
@@ -48,11 +49,32 @@ def _redirixir_saidas_se_non_hai_consola() -> Path | None:
     return ruta
 
 
+def _rexistrar_peches(log: Path | None):
+    """Se o propio programa cae (fallo de segmento dunha biblioteca), Python
+    non chega a escribir nada en `anonimizador.log`: `faulthandler` deixa en
+    `anonimizador-peches.log`, canda el, por onde ía cada fío. Só puntos do
+    código, sen datos dos documentos. En Windows pode anotar tamén fallos que
+    .NET (a xanela) resolve só: conta coma peche se en `anonimizador.log` falta
+    a liña «saída normal» dese arranque. Hai que devolver o ficheiro: ten que
+    seguir aberto mentres dure o programa."""
+    if log is None:
+        return None
+    ruta = log.with_name("anonimizador-peches.log")
+    try:
+        cheo = ruta.exists() and ruta.stat().st_size > _TAMANO_MAXIMO_LOG
+        ficheiro = open(ruta, "w" if cheo else "a", encoding="utf-8", buffering=1)
+        ficheiro.write(f"--- arranque {datetime.now().isoformat(timespec='seconds')} ---\n")
+        faulthandler.enable(file=ficheiro)
+    except (OSError, ValueError, RuntimeError):  # sen isto o programa funciona igual
+        return None
+    return ficheiro
+
+
 # IMPORTANTE: antes de `import webview`. Ao importarse, pywebview (`webview/http.py`)
 # substitúe `sys.stdout`/`sys.stderr` por `os.devnull` se son `None` -- despois
 # diso xa non habería xeito de saber que non hai consola, e o log nunca se
 # escribiría (bug real visto en Windows con `pythonw.exe`).
-_redirixir_saidas_se_non_hai_consola()
+_ficheiro_peches = _rexistrar_peches(_redirixir_saidas_se_non_hai_consola())
 
 import webview
 
@@ -264,6 +286,7 @@ def executar(porto: int = 5000, usar_chaveiro: bool = False) -> None:
         if sys.platform == "win32" and not e_paquete_msix():
             xanela.events.shown += lambda: _ao_amosar_xanela(xanela)
         webview.start(icon=_icona())
+        print("--- saída normal ---")
     except Exception as e:
         # Reserva: en Linux, pywebview precisa GTK+WebKit2 (ou Qt) xa
         # instalados no sistema -- se faltan, `webview.start()` falla en

@@ -8,6 +8,7 @@
 <p class="subtitulo">{{ t("inicio.subtitulo") }}</p>
 
 {% if erro %}<div class="erro">{{ erro }}</div>{% endif %}
+{% if informe_erro %}{% from "_informe_erro.html" import informe_erro as bloque_informe with context %}{{ bloque_informe(informe_erro) }}{% endif %}
 {% if aviso_cartafol %}<div class="aviso-ok">{{ aviso_cartafol }}</div>{% endif %}
 {% if zips %}
 {% from "_zip.html" import detalle_zip, resumo_zip with context %}
@@ -359,7 +360,8 @@ function amosarProgreso(e, automatico) {
   $("progreso-titulo").textContent = e.estado === "en_curso"
     ? (automatico ? T.titulo_auto : T.titulo_revision)
     : e.estado === "rematado" ? T.rematado
-    : e.estado === "cancelado" ? T.cancelado : T.fallou;
+    : e.estado === "cancelado" ? T.cancelado
+    : e.estado === "parado" ? T.parado : T.fallou;
   // cancelar só ten sentido cun lote (un ficheiro solto non se pode deixar a medias)
   const cancelar = $("progreso-cancelar");
   cancelar.hidden = !(e.estado === "en_curso" && e.total > 1);
@@ -378,7 +380,7 @@ function amosarProgreso(e, automatico) {
   } else {
     $("progreso-ficheiro").textContent = e.estado === "rematado"
       ? T.procesados.replace("{n}", e.total).replace("{total}", e.total)
-      : e.estado === "cancelado"
+      : e.estado === "cancelado" || e.estado === "parado"
         ? T.procesados_cancelado.replace("{n}", e.feitos).replace("{total}", e.total)
         : (e.erro || "");
     $("progreso-detalle").textContent = "";

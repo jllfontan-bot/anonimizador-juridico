@@ -10,16 +10,11 @@ from __future__ import annotations
 
 import functools
 import shutil
-import subprocess
 
 import fitz  # PyMuPDF
-import pytesseract
 from PIL import Image, ImageOps
 
-from . import sen_consola
-
-# Sen consolas que parpadeen en Windows (ver `sen_consola.py`).
-sen_consola.aplicar()
+from . import lector_imaxes
 
 _LONGO_ABONDO = 20  # caracteres; por debaixo diso, a paxina considerase escaneada
 _DPI_OCR = 300
@@ -47,21 +42,14 @@ def _idiomas_instalados() -> frozenset[str]:
     tessdata na páxina de códigos de Windows e, con acentos na ruta, falla
     ao lela coma UTF-8 (o OCR quedaba só en inglés). Os nomes dos idiomas
     son ASCII, así que os caracteres ilexibles da ruta non importan."""
-    # O `subprocess` que ve pytesseract: leva o arranxo de `sen_consola`.
-    resultado = pytesseract.pytesseract.subprocess.run(
-        [pytesseract.pytesseract.tesseract_cmd, "--list-langs"],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-    )
-    if resultado.returncode not in (0, 1):
-        raise RuntimeError(f"tesseract --list-langs: {resultado.returncode}")
-    return frozenset(l.strip() for l in resultado.stdout.decode("utf-8", "replace").splitlines())
+    saida = lector_imaxes.listar_idiomas()
+    return frozenset(l.strip() for l in saida.decode("utf-8", "replace").splitlines())
 
 
 def _idioma_dispoñible() -> str:
-    try:
-        instalados = _idiomas_instalados()
-    except Exception:
-        return "eng"
+    # Se o lector cae aquí NON se segue en inglés: lería mal os nomes e algún
+    # quedaría á vista. `OcrFallido` rexeita o ficheiro.
+    instalados = _idiomas_instalados()
     for combinacion in _IDIOMAS_PREFERIDOS:
         if all(idioma in instalados for idioma in combinacion.split("+")):
             return combinacion
@@ -85,7 +73,7 @@ def _ocr_paxina(paxina: "fitz.Page") -> str:
     pix = paxina.get_pixmap(matrix=fitz.Matrix(escala, escala))
     imaxe = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
     imaxe = _preprocesar(imaxe)
-    return pytesseract.image_to_string(
+    return lector_imaxes.ler_texto(
         imaxe, lang=_idioma_dispoñible(), config=_CONFIG_TESSERACT
     )
 

@@ -22,11 +22,9 @@ import shutil
 import cv2
 import fitz  # PyMuPDF
 import numpy as np
-import pytesseract
 from PIL import Image
-from pytesseract import Output
 
-from . import nomes_ine, taboas_pdf
+from . import lector_imaxes, nomes_ine, taboas_pdf
 from .pdf import _DPI_OCR, TesseractNonInstalado, _idioma_dispoñible
 
 _TIMEOUT = 120  # segundos por pasada
@@ -86,10 +84,8 @@ def _pasadas(gris):
 
 
 def _tesseract(imaxe, modo: int) -> dict:
-    return pytesseract.image_to_data(
-        Image.fromarray(imaxe), lang=_idioma_dispoñible(), config=f"--oem 1 --psm {modo}",
-        output_type=Output.DICT, timeout=_TIMEOUT,
-    )
+    return lector_imaxes.ler_datos(
+        Image.fromarray(imaxe), lang=_idioma_dispoñible(), config=f"--oem 1 --psm {modo}", timeout=_TIMEOUT)
 
 
 def _altura_da_letra(gris) -> float | None:

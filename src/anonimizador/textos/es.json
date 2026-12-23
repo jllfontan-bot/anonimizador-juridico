@@ -471,5 +471,18 @@
  "follas.aviso.macros": "Macros: borradas.",
  "follas.aviso.miniatura": "Miniatura del documento: borrada.",
  "follas.aviso.configuracion": "Configuración de impresión y de la vista (área de impresión, títulos, ajustes): borrada.",
- "conversor.folla_grande_anonimizada": "Una hoja tiene {n} filas (más de {max}): al anonimizar va entera en el .md, sin .csv aparte."
+ "conversor.folla_grande_anonimizada": "Una hoja tiene {n} filas (más de {max}): al anonimizar va entera en el .md, sin .csv aparte.",
+ "ocr.fallou": "el lector de imágenes (Tesseract) ha fallado dos veces en este archivo y no se ha guardado el resultado, para no arriesgar que quede algo sin tapar. Pruébalo de nuevo; si se repite, cierra otros programas o reinicia el ordenador. Código: {codigo}.",
+ "ocr.tempo": "el lector de imágenes (Tesseract) ha tardado demasiado en este archivo y no se ha guardado el resultado, para no arriesgar que quede algo sin tapar. Código: {codigo}.",
+ "ocr.segue_pendente": "El documento sigue pendiente de revisión: ábrelo de nuevo en la lista y vuelve a confirmarlo.",
+ "zip.motivo.ocr_fallou": "el lector de imágenes ha fallado en este documento",
+ "zip.motivo.ocr_parado": "el lector de imágenes ha fallado en 3 documentos seguidos: se ha parado y no se ha creado el .zip",
+ "web.parado": "Proceso parado: el lector de imágenes ha fallado en 3 documentos seguidos. Se han procesado {n} de {total} archivo(s); el resto no se ha tocado. Reinicia el ordenador y vuelve a probar con los que faltan.",
+ "auto.erros_parado": "<strong>{n} archivo(s) NO se pudieron anonimizar:</strong>",
+ "auto.parado": "<strong>Hemos parado el proceso:</strong> el lector de imágenes ha fallado en 3 documentos seguidos. Los {n} archivo(s) restantes no se han tocado. Reinicia el ordenador y vuelve a probar con ellos.",
+ "inicio.js.parado": "⏹ Proceso parado",
+ "informe_erro.titulo": "Informe técnico del fallo",
+ "informe_erro.explicacion": "No lleva nombres de archivo ni datos de los documentos. El programa no lo envía: si quieres ayuda, cópialo y mándalo tú a jllfontan@gmail.com.",
+ "informe_erro.copiar": "Copiar informe",
+ "informe_erro.copiado": "Copiado"
 }

@@ -509,3 +509,28 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 6. [x] (29/11, co si do usuario) `main` levado a `d383cb4` (avance directo dende `0ae0cec`); comprobado en GitHub que as condicións do Reductor levan a data 28/11/2026 e o parágrafo das follas (es e gl). **H6 a**, só afecta ao Reductor (é o único texto enlazado pola Store que cambia: as súas condicións): o mesmo día e xusto antes de premer «Enviar» (co **si** do usuario), levar a `main` o commit etiquetado (`git push origin <commit-final>:main`). Abrir en GitHub as condicións do Reductor e comprobar a data 28/11/2026 e o parágrafo das follas. Se o Anonimizador se envía antes, non subir aínda a `main`.
 7. [x] **Enviados a certificación o 29/11** (premeu Claude, a petición expresa do usuario): Anonimizador envío 6 e Reductor envío 4; estado na lista: «Update waiting to be released». (Usuario) Enviar a certificación (os dous ou de un en un). Se se rexeita, corrixir e reenviar axiña.
 8. [ ] Despois: anotar aquí o envío e, ao publicarse, a data para Joinup.
+
+## Anonimizador 1.2.3: caídas do lector de imaxes (rama `claude/anonimizador-1-2-3-tesseract-f27278`, 23/12/2026)
+
+Rama subida o 23/12 co si do usuario, só para montar o paquete de proba: sen `main`, sen etiquetas, sen enviar á Store. Parte de `5932478`.
+
+Por que: peches inesperados que recolle Partner Center. O máis probable, **sen confirmar nun equipo afectado**, é que caia `tesseract.exe`.
+- `lector_imaxes.py`: único punto que chama a Tesseract. Dous intentos; despois `OcrFallido`, e o ficheiro rexéitase enteiro. Tamén ao
+  pedir a lista de idiomas: antes, se caía aí, seguía en inglés sen avisar (podía deixar nomes á vista).
+- Lotes e `.zip`: paran tras 3 documentos seguidos co lector caído (`Vixia`); un `.zip` que para non se crea.
+- `diagnostico.py` e botón «Copiar informe»: código, tamaño da imaxe, modo, memoria e puntos do código; sen nomes, rutas nin mensaxes.
+- `anonimizador-peches.log` (`faulthandler`) e liña «saída normal» en `anonimizador.log`: para distinguir un peche da propia xanela.
+- Paquete: `msvcp140.dll` (coas dúas `vcruntime`) canda `python.exe`; Tesseract de Windows fixado en `bundle/tesseract-win-64.txt`
+  (45 de 45 ficheiros idénticos aos do paquete 1.2.2).
+- Probas: `tests/test_lector_caido.py`, cun Tesseract falso que morre cun sinal.
+- Probado en Windows 11 26H2 (portátil de probas, código solto e Python dun paquete anterior, non o `.msix` da 1.2.3):
+  - Tesseract real sen memoria abonda (≤30 MB): dous intentos, ficheiro rexeitado e lote parado en 3 de 6; sen límite, 6 de 6 ben.
+  - `msvcp140.dll`: antes cargábase a de System32 (14.44); agora, a do paquete.
+  - Xanela real: 8 peches (5 cun lote en marcha), todos con saída 0 e sen nada en `anonimizador-peches.log`.
+  - O Tesseract do paquete 1.2.2, solto, bloquéao o Control intelixente de aplicacións (`OCR-SO4551`): non se esquivou.
+- Sen probar: un Windows que de verdade non teña Visual C++; o `.msix` da 1.2.3 (hai que montalo en GitHub, precisa push);
+  repetir alí os códigos `0xC00000FD`/`0xC0000409` (co límite de memoria desta proba saíu `1`).
+- Pendente: o Reductor de tokens (outro repo) chama a Tesseract igual e precisa o mesmo arranxo; os manuais en PDF non falan do informe.
+- Resto no portátil: `C:\Users\Public\Documents\proba-1.2.3-23-12` (borrar co permiso do usuario).
+- Seguinte, co si do usuario: subir a rama e montar o `.msix`; probalo instalado; despois, Store. Modelo: Sonnet · Esforzo: medio.
+- Batería completa no Mac (en 8 partes): 1541 tests OK (1 omitido).

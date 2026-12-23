@@ -1,0 +1,23 @@
+{# Informe técnico dun fallo (`diagnostico.informe`): vese enteiro antes de
+   copialo. O programa non o envía. #}
+{% macro informe_erro(texto) %}
+<details class="tarxeta">
+  <summary style="cursor:pointer;">{{ t("informe_erro.titulo") }}</summary>
+  <p>{{ t("informe_erro.explicacion") }}</p>
+  <pre id="informe-erro" style="white-space:pre-wrap; font-size:12px;">{{ texto }}</pre>
+  <button type="button" id="copiar-informe" class="boton-secundario">{{ t("informe_erro.copiar") }}</button>
+</details>
+<script>
+document.getElementById("copiar-informe").onclick = (ev) => {
+  const boton = ev.target, pre = document.getElementById("informe-erro");
+  const feito = () => { boton.textContent = {{ t("informe_erro.copiado")|tojson }}; };
+  const reserva = () => {
+    const seleccion = getSelection();
+    seleccion.selectAllChildren(pre);
+    if (document.execCommand("copy")) feito();  // se non, queda seleccionado para copialo á man
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(pre.textContent).then(feito, reserva);
+  else reserva();
+};
+</script>
+{% endmacro %}

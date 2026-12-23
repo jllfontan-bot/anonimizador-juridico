@@ -77,7 +77,10 @@ Desarrollado con la ayuda de Claude, la inteligencia artificial de Anthropic. El
 AGRADECIMIENTOS
 A José Manuel Piñeiro, por sus ideas, aportaciones y correcciones para llevar a buen término esta aplicación.
 
-**Novedades de esta versión (1.2.2):**
+**Novedades de esta versión (1.2.3):**
+Más estabilidad al leer imágenes, escaneos y capturas. Si el lector de imágenes (Tesseract) falla, el programa lo intenta una segunda vez; si vuelve a fallar, no guarda el resultado de ese archivo y lo avisa con un código, para no arriesgar que quede algo sin tapar. En una carpeta o un .zip, se para tras 3 documentos seguidos con ese fallo, en lugar de repetirlo en todos los demás; lo que ya estaba hecho se conserva. Cuando algo falla, el botón «Copiar informe» copia un resumen técnico sin nombres de archivo ni datos de los documentos: el programa no lo envía, lo mandas tú si quieres ayuda. Además, el programa ya no depende de que Windows tenga instalado Visual C++. Revisa siempre el resultado: ninguna detección automática lo encuentra todo.
+
+**Novedades de la versión 1.2.2:**
 Corrección importante. En las tablas guardadas como texto o en .csv, y en las hojas de cálculo sin una cabecera reconocida, apellidos, nombres y DNI repartidos en columnas podían quedar a la vista; ahora esas columnas se detectan por la cabecera o por su contenido (sin una cabecera útil, con ayuda de las listas de nombres del INE). En las capturas de pantalla y otras imágenes digitales, solas o dentro de un PDF, podían quedar nombres sin tapar; ahora se leen con varias pasadas y sin mezclar columnas. Las fotos y los escaneos se leen como antes, y una captura tarda bastante más (unos 13 segundos en lugar de 3). En .docx y .odt, el texto de las imágenes insertadas no se anonimizaba; ahora sí, pero no pasa por la pantalla de revisión: compruébalas en el resultado. Si anonimizaste archivos de ese tipo con una versión anterior, revísalos o anonimízalos de nuevo. Además, icono y logotipo nuevos. Revisa siempre el resultado: ninguna detección automática lo encuentra todo.
 
 **Novedades de la versión 1.2.1:**
@@ -170,7 +173,10 @@ Desenvolvido coa axuda de Claude, a intelixencia artificial de Anthropic. O prog
 AGRADECEMENTOS
 A José Manuel Piñeiro, polas súas ideas, achegas e correccións para levar a bo termo esta aplicación.
 
-**Novidades desta versión (1.2.2):**
+**Novidades desta versión (1.2.3):**
+Máis estabilidade ao ler imaxes, escaneos e capturas. Se o lector de imaxes (Tesseract) falla, o programa téntao unha segunda vez; se volve fallar, non garda o resultado dese ficheiro e avísao cun código, para non arriscar que quede algo sen tapar. Nun cartafol ou nun .zip, para tras 3 documentos seguidos con ese fallo, no canto de repetilo en todos os demais; o que xa estaba feito consérvase. Cando algo falla, o botón «Copiar informe» copia un resumo técnico sen nomes de ficheiro nin datos dos documentos: o programa non o envía, mándalo ti se queres axuda. Ademais, o programa xa non depende de que Windows teña instalado Visual C++. Revisa sempre o resultado: ningunha detección automática o atopa todo.
+
+**Novidades da versión 1.2.2:**
 Corrección importante. Nas táboas gardadas como texto ou en .csv, e nas follas de cálculo sen unha cabeceira recoñecida, apelidos, nomes e DNI repartidos en columnas podían quedar á vista; agora esas columnas detéctanse pola cabeceira ou polo seu contido (sen unha cabeceira útil, coa axuda das listas de nomes do INE). Nas capturas de pantalla e outras imaxes dixitais, soas ou dentro dun PDF, podían quedar nomes sen tapar; agora lense con varias pasadas e sen mesturar columnas. As fotos e os escaneos lense coma antes, e unha captura tarda bastante máis (uns 13 segundos no canto de 3). En .docx e .odt, o texto das imaxes inseridas non se anonimizaba; agora si, pero non pasa pola pantalla de revisión: compróbaas no resultado. Se anonimizaches ficheiros dese tipo cunha versión anterior, revísaos ou anonimízaos de novo. Ademais, icona e logotipo novos. Revisa sempre o resultado: ningunha detección automática o atopa todo.
 
 **Novidades da versión 1.2.1:**

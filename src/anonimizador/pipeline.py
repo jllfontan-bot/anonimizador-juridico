@@ -42,8 +42,9 @@ from odf.text import P as ParagrafoOdt
 
 from PIL import Image, UnidentifiedImageError
 
-from . import codigos, etapas, follas_anonimizadas, idioma, imaxes, mosaic, ner, nomes_ine, resolution
+from . import codigos, diagnostico, etapas, follas_anonimizadas, idioma, imaxes, mosaic, ner, nomes_ine, resolution
 from .categoria_especial import escanear_categoria_especial
+from .lector_imaxes import OcrFallido, Vixia
 from .risco_residual import escanear_risco_residual
 from .pdf_estrutura import _limites_paxinas, gardar_pdf_estruturado
 from .recognizers import Entidade
@@ -1254,8 +1255,9 @@ EXTENSIONS_ENTRADA = (*EXTENSIONS_ANONIMIZABLES, ".zip")  # o que se procesa den
 
 class ZipRexeitado(Exception):
     """Un .zip que non se abre enteiro: `motivo` é "zip_demasiado_grande",
-    "zip_cifrado" (con contrasinal) ou "zip_ilexible" (danado). Non se
-    escribe nada del, nin a medias."""
+    "zip_cifrado" (con contrasinal), "zip_ilexible" (danado) ou
+    "ocr_parado" (o lector de imaxes cae unha e outra vez). Non se escribe
+    nada del, nin a medias."""
 
     def __init__(self, motivo: str):
         super().__init__(motivo)
@@ -1400,10 +1402,12 @@ def _pechar_contexto(contexto) -> None:
             pass
 
 
-def _anonimizar_entrada_zip(preparado, zip_entrada, info, ruta, numero, rexistro, ficheiro_config, copia_md) -> None:
+def _anonimizar_entrada_zip(preparado, zip_entrada, info, ruta, numero, rexistro, ficheiro_config, copia_md,
+                            vixia) -> None:
     """Extrae UN documento do zip ao temporal (nome neutro), anonimízao e
     borra o orixinal. Se non se pode ler ou anonimizar, queda omitido
-    (`documento_ilexible`): nunca entra no zip de saída."""
+    (`documento_ilexible`, ou `ocr_fallou` se caeu o lector de imaxes):
+    nunca entra no zip de saída."""
     from . import markdown_ia
 
     nome = info.filename
@@ -1415,29 +1419,31 @@ def _anonimizar_entrada_zip(preparado, zip_entrada, info, ruta, numero, rexistro
     try:
         with zip_entrada.open(info) as orixe, tmp_entrada.open("wb") as saida:
             shutil.copyfileobj(orixe, saida, 1 << 20)
-        texto, contexto = cargar_documento_estruturado(str(tmp_entrada))
-        texto_anon, informe, substitucions = anonimizar_texto_detallado(
-            texto, rexistro, ficheiro_config, contexto=contexto
-        )
-        # ANTES de gardar: gardar un PDF redacta `contexto["documento"]` no sitio.
-        texto_md = markdown_ia.copia_do_anonimizador(
-            contexto, texto_anon, substitucions, sufixo) if copia_md else None
-        if contexto and sufixo in FORMATOS_CON_ESTRUTURA:
-            extension = ".anonimizado" + sufixo
-            tmp_saida = cartafol / ("anonimizado" + sufixo)
-            gardar_documento_estruturado(contexto, texto_anon, str(tmp_saida), substitucions)
-        else:
-            extension = ".anonimizado.md" if sufixo == ".md" else ".anonimizado.txt"
-            tmp_saida = cartafol / "anonimizado.txt"
-            tmp_saida.write_text(texto_anon, encoding="utf-8")
+        with vixia.ficheiro():
+            texto, contexto = cargar_documento_estruturado(str(tmp_entrada))
+            texto_anon, informe, substitucions = anonimizar_texto_detallado(
+                texto, rexistro, ficheiro_config, contexto=contexto
+            )
+            # ANTES de gardar: gardar un PDF redacta `contexto["documento"]` no sitio.
+            texto_md = markdown_ia.copia_do_anonimizador(
+                contexto, texto_anon, substitucions, sufixo) if copia_md else None
+            if contexto and sufixo in FORMATOS_CON_ESTRUTURA:
+                extension = ".anonimizado" + sufixo
+                tmp_saida = cartafol / ("anonimizado" + sufixo)
+                gardar_documento_estruturado(contexto, texto_anon, str(tmp_saida), substitucions)
+            else:
+                extension = ".anonimizado.md" if sufixo == ".md" else ".anonimizado.txt"
+                tmp_saida = cartafol / "anonimizado.txt"
+                tmp_saida.write_text(texto_anon, encoding="utf-8")
         tmp_md = None
         if texto_md is not None:  # a disco: un lote pode ter moitos zips grandes
             tmp_md = cartafol / "copia.md"
             tmp_md.write_text(texto_md, encoding="utf-8")
-    except Exception:  # noqa: BLE001 -- un documento roto non entra no zip nin para os demais
+    except Exception as e:  # noqa: BLE001 -- un documento roto non entra no zip nin para os demais
         import traceback
         traceback.print_exc()
-        preparado.omitir(nome, "documento_ilexible")
+        preparado.omitir(nome, "ocr_fallou" if isinstance(e, OcrFallido) else "documento_ilexible")
+        preparado.fallos.append(diagnostico.fallo(e))
         return
     finally:
         # Pechar o documento (PyMuPDF ten o PDF aberto: en Windows non se
@@ -1464,6 +1470,7 @@ class ZipPreparado:
         self.omitidos = []  # nomes orixinais das entradas que NON van no zip de saída
         self.motivos = {}  # nome orixinal -> motivo da omisión
         self.omisions = []  # (nome orixinal, motivo), unha por entrada omitida
+        self.fallos = []  # `diagnostico.fallo` das entradas que deron erro
 
     def omitir(self, nome: str, motivo: str) -> None:
         self.omitidos.append(nome)
@@ -1511,6 +1518,7 @@ def preparar_zip(
     ficheiro_config: str = _CONFIG_POR_DEFECTO,
     copia_md: bool = False,
     limite: LimiteDescompresion | None = None,
+    vixia: Vixia | None = None,
 ) -> ZipPreparado:
     """Fase 1 dun .zip: le e anonimiza o CONTIDO de cada documento soportado
     (.pdf, .docx, .odt, .txt, .md e imaxes) a temporais. Os nomes, despois
@@ -1529,6 +1537,7 @@ def preparar_zip(
     morreu a medias noutra execución (`limpar_temporais_orfos`)."""
     limpar_temporais_orfos(Path(tempfile.gettempdir()), _PREFIXO_TEMPORAL)
     limite = limite or LimiteDescompresion()
+    vixia = vixia or Vixia()  # a do lote, se o zip vai nun
     preparado = ZipPreparado(ruta_entrada)
     try:
         try:
@@ -1578,8 +1587,10 @@ def preparar_zip(
             # despois: se o programa morre a medias, no temporal queda como
             # moito un orixinal (con nome neutro), non o zip enteiro.
             for numero, (info, ruta) in enumerate(candidatos):
+                if vixia.parado:
+                    raise ZipRexeitado("ocr_parado")
                 _anonimizar_entrada_zip(
-                    preparado, zip_entrada, info, ruta, numero, rexistro, ficheiro_config, copia_md)
+                    preparado, zip_entrada, info, ruta, numero, rexistro, ficheiro_config, copia_md, vixia)
     except BaseException:
         preparado.limpar()
         raise

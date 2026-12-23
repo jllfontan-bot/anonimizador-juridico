@@ -37,6 +37,7 @@ _IMPRESCINDIBLES = (
     "runtime/python/python.exe",
     "runtime/python/Lib/site-packages/webview/__init__.py",
     "runtime/python/Lib/site-packages/es_core_news_md/__init__.py",
+    "runtime/python/msvcp140.dll",
     "runtime/tesseract/bin/tesseract.exe",
     "runtime/tesseract/tessdata/spa.traineddata",
     "runtime/tesseract/tessdata/glg.traineddata",

@@ -19,6 +19,7 @@ revisión.
 from __future__ import annotations
 
 import base64
+import contextlib
 import getpass
 import os
 import re
@@ -34,7 +35,8 @@ from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, make_response, redirect, render_template, request, url_for
 
-from . import copia_md, corpus_revision, explorador, follas_anonimizadas, idioma, informe_pdf, markdown_ia, ner, selector
+from . import copia_md, corpus_revision, diagnostico, explorador, follas_anonimizadas, idioma, informe_pdf, markdown_ia, ner, selector
+from .lector_imaxes import OcrFallido, Vixia
 from .pipeline import (
     _aplicar_substitucions_a_texto,
     anonimizar_e_gardar_detallado,
@@ -396,6 +398,25 @@ def _rexistro_que_non_abre(e):
     )
 
 
+@app.errorhandler(OcrFallido)
+def _lector_de_imaxes_caido(e):
+    """Cae o lector fóra dun lote; sobre todo ao confirmar unha revisión, que
+    é cando se len as imaxes dun .docx/.odt. Non se gardou nada."""
+    traceback.print_exception(e)
+    erro = str(e)
+    sid = (request.view_args or {}).get("sid")
+    if sid:
+        # O documento en memoria quedou a medio substituír: esquécese, e ao
+        # volver abrir a revisión lese de novo o orixinal (`_obter_sesion`).
+        SESIONS.pop(sid, None)
+        erro += " " + idioma.t("ocr.segue_pendente")
+    rexistro_dir = request.values.get("rexistro") or request.values.get("rexistro_dir") or ""
+    return _render_index(
+        rexistro_dir=rexistro_dir, pendentes=_pendentes(rexistro_dir), erro=erro,
+        informe_erro=_informe_erro([diagnostico.fallo(e)]),
+    )
+
+
 @app.route("/idioma", methods=["POST"])
 def cambiar_idioma():
     """Selector da pantalla de inicio: garda a escolla e volve ao inicio."""
@@ -579,7 +600,6 @@ def _procesar_automatico(ruta: str, cartafol_saida: str | None, rexistro, con_co
             "cartafol_saida": cartafol_saida,
             "texto_anonimizado": texto_anonimizado,
             "informe": informe,
-            "contexto": _recargar_contexto(ruta),
             "substitucions": substitucions,
             "n_marcadas": sum(1 for p in informe["persoas"] if p["marcado_para_revision"]),
             "n_mosaico": len(informe["riscos_mosaico"]),
@@ -588,8 +608,12 @@ def _procesar_automatico(ruta: str, cartafol_saida: str | None, rexistro, con_co
             "ruta_saida_fixa": ruta_saida,
             "copia_md": con_copia_md,
         }
-        SESIONS[sid_revision] = sesion
         rexistro.gardar_sesion(sid_revision, _sesion_persistible(sesion))
+        # Se o lector de imaxes cae AQUÍ, a saída xa está ben gardada: a sesión
+        # queda só en disco e o documento lerase ao abrir a revisión.
+        with contextlib.suppress(OcrFallido):
+            sesion["contexto"] = _recargar_contexto(ruta)
+            SESIONS[sid_revision] = sesion
     return {
         "sid_revision": sid_revision,
         "ruta_orixe": ruta,
@@ -629,20 +653,27 @@ class _ZipsDoLote:
     non se pode abrir (danado, con contrasinal, demasiado grande) vai a
     `erros` co motivo, sen escribir nada nin parar o lote."""
 
-    def __init__(self, rexistro, cartafol_saida: str | None, con_copia_md: bool, erros: list):
+    def __init__(self, rexistro, cartafol_saida: str | None, con_copia_md: bool, erros: list,
+                 fallos: list | None = None, vixia: Vixia | None = None):
         self.rexistro = rexistro
         self.cartafol_saida = cartafol_saida
         self.con_copia_md = con_copia_md
         self.erros = erros
+        self.fallos = [] if fallos is None else fallos  # para o informe técnico
+        self.vixia = vixia
         self.limite = LimiteDescompresion()
         self.pendentes = []
 
     def preparar(self, ruta: str) -> None:
         try:
-            self.pendentes.append((ruta, preparar_zip(
-                ruta, self.rexistro, copia_md=self.con_copia_md, limite=self.limite)))
+            preparado = preparar_zip(
+                ruta, self.rexistro, copia_md=self.con_copia_md, limite=self.limite, vixia=self.vixia)
         except ZipRexeitado as e:
             self.erros.append({"ruta": ruta, "mensaxe": idioma.t(f"zip.motivo.{e.motivo}")})
+            _anotar_fallo(self.fallos, e)
+        else:
+            self.pendentes.append((ruta, preparado))
+            self.fallos.extend(preparado.fallos)
 
     def pechar(self, ao_empezar=None) -> list:
         """`ao_empezar(ruta)`, se se pasa, antes de escribir cada zip (a barra
@@ -658,6 +689,7 @@ class _ZipsDoLote:
             except Exception as e:  # noqa: BLE001 -- o zip a medias xa se borrou; o resto segue
                 traceback.print_exc()
                 self.erros.append({"ruta": ruta, "mensaxe": _mensaxe_erro(e)})
+                _anotar_fallo(self.fallos, e)
             finally:
                 # Un temporal que non se pode borrar (Windows: ficheiro aínda
                 # aberto) NUNCA converte en erro un zip ben anonimizado: avísase.
@@ -744,7 +776,7 @@ def _preparar_traballo(ruta: str, rexistro_dir: str, cartafol_saida: str | None,
         "rexistro_dir": rexistro_dir,
         "cartafol_saida": cartafol_saida,
         "copia_md": con_copia_md,
-        "estado": "en_curso",  # -> "rematado" | "cancelado" | "erro"
+        "estado": "en_curso",  # -> "rematado" | "cancelado" | "parado" (cae o lector de imaxes) | "erro"
         "cancelar": threading.Event(),  # activado polo usuario: para ANTES do seguinte ficheiro
         "feitos": 0,
         "actual": None,
@@ -752,6 +784,7 @@ def _preparar_traballo(ruta: str, rexistro_dir: str, cartafol_saida: str | None,
         "sids": [],  # modo revisar
         "zips": [],  # modo revisar: os .zip, anonimizados en automático (`_ZipsDoLote`)
         "erros": [],  # ficheiros que fallaron (o resto segue)
+        "fallos": [],  # os mesmos fallos sen datos do documento (`diagnostico.fallo`)
         "erro": None,  # fallo xeral que abortou o traballo
         "inicio": time.time(),
         "fin": None,
@@ -768,43 +801,65 @@ _ERROS_FICHEIRO_DANADO = {"FileDataError", "EmptyFileError", "UnidentifiedImageE
 def _mensaxe_erro(e: Exception) -> str:
     if isinstance(e, ZipRexeitado):
         return idioma.t(f"zip.motivo.{e.motivo}")
+    if isinstance(e, OcrFallido):
+        return str(e)
     if type(e).__name__ in _ERROS_FICHEIRO_DANADO:
         return idioma.t("web.ficheiro_danado")
     mensaxe = idioma.traducir_mensaxe(str(e))
     return mensaxe if _e_erro_do_rexistro(e) else f"{type(e).__name__}: {mensaxe}"
 
 
+def _anotar_fallo(fallos: list, e: Exception) -> None:
+    """Para o informe técnico; os erros do rexistro non van: a súa mensaxe xa
+    di ao usuario que facer."""
+    if not _e_erro_do_rexistro(e):
+        fallos.append(diagnostico.fallo(e))
+
+
+def _informe_erro(fallos: list) -> str | None:
+    return diagnostico.informe(_version(), fallos)
+
+
 def _executar_traballo(traballo: dict) -> None:
     zips = None
+    vixia = Vixia()
     try:
         rexistro = _abrir_rexistro(traballo["rexistro_dir"])
-        zips = _ZipsDoLote(rexistro, traballo["cartafol_saida"], traballo["copia_md"], traballo["erros"])
+        zips = _ZipsDoLote(rexistro, traballo["cartafol_saida"], traballo["copia_md"], traballo["erros"],
+                           traballo["fallos"], vixia)
         for ficheiro in traballo["ficheiros"]:
-            if traballo["cancelar"].is_set():
+            if traballo["cancelar"].is_set() or vixia.parado:
                 break
             traballo["actual"] = ficheiro
             try:
                 if _e_zip(ficheiro):
-                    zips.preparar(ficheiro)
+                    zips.preparar(ficheiro)  # vixía cada documento de dentro
                 elif traballo["modo"] == "automatico":
-                    traballo["resultados"].append(
-                        _procesar_automatico(ficheiro, traballo["cartafol_saida"], rexistro, traballo["copia_md"])
-                    )
+                    with vixia.ficheiro():
+                        traballo["resultados"].append(
+                            _procesar_automatico(ficheiro, traballo["cartafol_saida"], rexistro, traballo["copia_md"])
+                        )
                 else:
-                    traballo["sids"].append(
-                        _crear_sesion(ficheiro, traballo["rexistro_dir"], traballo["cartafol_saida"], rexistro,
-                                      traballo["copia_md"])
-                    )
+                    with vixia.ficheiro():
+                        traballo["sids"].append(
+                            _crear_sesion(ficheiro, traballo["rexistro_dir"], traballo["cartafol_saida"], rexistro,
+                                          traballo["copia_md"])
+                        )
             except Exception as e:  # un ficheiro roto NON debe tirar o resto do lote
                 traceback.print_exc()
                 traballo["erros"].append({"ruta": ficheiro, "mensaxe": _mensaxe_erro(e)})
+                _anotar_fallo(traballo["fallos"], e)
             traballo["feitos"] += 1
         _pechar_zips(traballo, zips)
-        traballo["estado"] = "cancelado" if traballo["cancelar"].is_set() and traballo["feitos"] < len(traballo["ficheiros"]) else "rematado"
+        if traballo["feitos"] == len(traballo["ficheiros"]):
+            traballo["estado"] = "rematado"
+        else:
+            traballo["estado"] = "parado" if vixia.parado else "cancelado"
     except Exception as e:
         traceback.print_exc()
         traballo["estado"] = "erro"
         traballo["erro"] = _mensaxe_erro(e)
+        _anotar_fallo(traballo["fallos"], e)
     finally:
         # Un fallo xeral non deixa temporais con documentos do zip.
         if zips is not None:
@@ -904,27 +959,34 @@ def resultado_traballo(jid):
         return _render_index(
             pendentes=_pendentes(rexistro_dir), rexistro_dir=rexistro_dir,
             erro=idioma.t("web.traballo_fallou", erro=traballo["erro"]),
+            informe_erro=_informe_erro(traballo["fallos"]),
         )
 
     cancelado = traballo["estado"] == "cancelado"
+    parado = traballo["estado"] == "parado"
+    informe_erro = _informe_erro(traballo["fallos"])
 
     if traballo["modo"] == "automatico":
         return render_template(
             "automatico.html", resultados=traballo["resultados"], omitidos=traballo["omitidos"],
             erros=erros, total=len(traballo["ficheiros"]), rexistro_dir=rexistro_dir,
-            cancelado=cancelado, feitos=traballo["feitos"],
+            cancelado=cancelado, parado=parado, feitos=traballo["feitos"], informe_erro=informe_erro,
         )
 
     sids = traballo["sids"]
     zips = traballo["zips"]
-    if cancelado:
-        return _render_index(
-            pendentes=_pendentes(rexistro_dir), rexistro_dir=rexistro_dir, zips=zips,
-            aviso_cartafol=idioma.t("web.cancelado", n=traballo["feitos"], total=len(traballo["ficheiros"])),
-            erro=idioma.t(
+    if cancelado or parado:
+        reconto = {"n": traballo["feitos"], "total": len(traballo["ficheiros"])}
+        avisos_erro = [idioma.t("web.parado", **reconto)] if parado else []
+        if erros:
+            avisos_erro.append(idioma.t(
                 "web.non_procesados", n=len(erros),
                 detalle="; ".join(f"{os.path.basename(e['ruta'])} ({e['mensaxe']})" for e in erros),
-            ) if erros else None,
+            ))
+        return _render_index(
+            pendentes=_pendentes(rexistro_dir), rexistro_dir=rexistro_dir, zips=zips,
+            aviso_cartafol=idioma.t("web.cancelado", **reconto) if cancelado else None,
+            erro=" ".join(avisos_erro) or None, informe_erro=informe_erro,
         )
     if not erros and not zips:
         if not traballo["e_cartafol"]:
@@ -932,10 +994,11 @@ def resultado_traballo(jid):
         return redirect(url_for(
             "index", rexistro=rexistro_dir, creados=len(sids), omitidos=traballo["omitidos"]
         ))
-    return _render_revisar_con_zips(rexistro_dir, sids, zips, erros, traballo["omitidos"])
+    return _render_revisar_con_zips(rexistro_dir, sids, zips, erros, traballo["omitidos"], informe_erro)
 
 
-def _render_revisar_con_zips(rexistro_dir: str, sids: list, zips: list, erros: list, omitidos: int):
+def _render_revisar_con_zips(rexistro_dir: str, sids: list, zips: list, erros: list, omitidos: int,
+                             informe_erro: str | None = None):
     """Resultado do modo «revisar» cando houbo erros ou .zip (estes
     anonimizáronse en automático: lístanse aquí, cos seus omitidos)."""
     aviso = idioma.t("web.procesados_pendentes", n=len(sids)) if sids else ""
@@ -946,6 +1009,7 @@ def _render_revisar_con_zips(rexistro_dir: str, sids: list, zips: list, erros: l
         pendentes=_pendentes(rexistro_dir), rexistro_dir=rexistro_dir, zips=zips,
         aviso_cartafol=aviso.strip() or None,
         erro=idioma.t("web.non_procesados", n=len(erros), detalle=detalle) if erros else None,
+        informe_erro=informe_erro,
     )
 
 

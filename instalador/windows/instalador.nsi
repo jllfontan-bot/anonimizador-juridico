@@ -33,7 +33,7 @@ Var RutaPS1   ; ruta do pechar-programa.ps1 (o do instalador vive en $PLUGINSDIR
   !define VERSION "dev"
 !endif
 !ifndef VERSION_NUM
-  !define VERSION_NUM "1.2.2.0"
+  !define VERSION_NUM "1.2.3.0"
 !endif
 !ifndef RECURSOS
   !define RECURSOS "."
@@ -387,6 +387,7 @@ Section "Uninstall"
   ; e o cartafol, se quedou baleiro.
   Delete "$1\anonimizador.log"
   Delete "$1\anonimizador.log.*"
+  Delete "$1\anonimizador-peches.log"
   RMDir "$1"
   SetDetailsPrint both
 SectionEnd

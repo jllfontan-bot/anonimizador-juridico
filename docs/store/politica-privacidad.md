@@ -35,6 +35,7 @@ La aplicación lee únicamente los archivos, carpetas y `.zip` que el usuario le
   - `datos_rexistro`: el **registro de correspondencias** entre cada código y la persona real, la **auditoría** (creación de códigos, posibles homónimos, reversiones y sus motivos, intentos fallidos) y las **revisiones pendientes**. Es la carpeta de registro por defecto; el usuario puede indicar otra para cada caso. Todo ello **cifrado**; nada que contenga identidades reales se escribe en disco sin cifrar.
   - `preferencias.json`: el idioma elegido.
   - `anonimizador.log`: un registro técnico de errores, que puede incluir rutas o nombres de archivos.
+  - `anonimizador-peches.log`: el punto del código en el que estaba el programa si se cierra de golpe, sin datos de los documentos.
 - La **clave de cifrado** del registro, en el **Administrador de credenciales de Windows**, separada de lo que cifra.
 
 Si la carpeta Documentos del usuario se sincroniza con OneDrive u otro servicio en la nube, ese servicio copiará también estos archivos: lo hace el sistema, no la aplicación, y el registro, la auditoría y las revisiones pendientes viajan cifrados (la clave no está en esa carpeta).
@@ -98,6 +99,7 @@ A aplicación le unicamente os ficheiros, cartafoles e `.zip` que o usuario lle 
   - `datos_rexistro`: o **rexistro de correspondencias** entre cada código e a persoa real, a **auditoría** (creación de códigos, posibles homónimos, reversións e os seus motivos, intentos fallidos) e as **revisións pendentes**. É o cartafol de rexistro por defecto; o usuario pode indicar outro para cada caso. Todo iso **cifrado**; nada que conteña identidades reais se escribe en disco sen cifrar.
   - `preferencias.json`: o idioma escollido.
   - `anonimizador.log`: un rexistro técnico de erros, que pode incluír rutas ou nomes de ficheiros.
+  - `anonimizador-peches.log`: o punto do código no que estaba o programa se se pecha de golpe, sen datos dos documentos.
 - A **clave de cifrado** do rexistro, no **Administrador de credenciais de Windows**, separada do que cifra.
 
 Se o cartafol Documentos do usuario se sincroniza con OneDrive ou outro servizo na nube, ese servizo copiará tamén estes ficheiros: faino o sistema, non a aplicación, e o rexistro, a auditoría e as revisións pendentes viaxan cifrados (a clave non está nese cartafol).

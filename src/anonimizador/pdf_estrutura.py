@@ -8,7 +8,7 @@ Deseño (paralelo ao de .docx/.odt, pero a nivel de PALABRA en vez de
 "run"/"span", pola natureza visual do PDF):
 
 1. Cárgase cada páxina PALABRA A PALABRA -- texto nativo con
-   `pagina.get_text("words")`, ou OCR con `pytesseract.image_to_data`
+   `pagina.get_text("words")`, ou OCR con `lector_imaxes.ler_datos`
    (bounding boxes) nas páxinas sen capa de texto extraíble -- gardando
    para cada palabra o seu rectángulo exacto na páxina.
 2. A detección de entidades (NER/patróns) funciona igual ca sempre sobre
@@ -41,14 +41,9 @@ from dataclasses import dataclass, field
 import cv2
 import fitz  # PyMuPDF
 import numpy as np
-import pytesseract
 
-from . import idioma, ocr_captura, sen_consola, sinaturas_manuscritas, taboas_pdf
-
-# Sen consolas que parpadeen en Windows (ver `sen_consola.py`).
-sen_consola.aplicar()
+from . import idioma, lector_imaxes, ocr_captura, sinaturas_manuscritas, taboas_pdf
 from PIL import Image
-from pytesseract import Output
 
 from .pdf import (
     _CONFIG_TESSERACT,
@@ -510,10 +505,8 @@ _CONFIG_SEGUNDA_PASADA = "--oem 1 --psm 11"
 
 def _ler_render(pix: "fitz.Pixmap", config: str) -> dict:
     imaxe_proc = _preprocesar(Image.frombytes("RGB", (pix.width, pix.height), pix.samples))
-    return pytesseract.image_to_data(
-        imaxe_proc, lang=_idioma_dispoñible(), config=config,
-        output_type=Output.DICT, timeout=_TIMEOUT_OCR_PAXINA,
-    )
+    return lector_imaxes.ler_datos(
+        imaxe_proc, lang=_idioma_dispoñible(), config=config, timeout=_TIMEOUT_OCR_PAXINA)
 
 
 def _ocr_do_render(pagina: "fitz.Page", matriz: "fitz.Matrix", clip) -> tuple:

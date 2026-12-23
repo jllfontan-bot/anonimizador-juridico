@@ -471,5 +471,18 @@
  "follas.aviso.macros": "Macros: borradas.",
  "follas.aviso.miniatura": "Miniatura do documento: borrada.",
  "follas.aviso.configuracion": "Configuración de impresión e da vista (área de impresión, títulos, axustes): borrada.",
- "conversor.folla_grande_anonimizada": "Unha folla ten {n} filas (máis de {max}): anonimizando vai enteira no .md, sen .csv á parte."
+ "conversor.folla_grande_anonimizada": "Unha folla ten {n} filas (máis de {max}): anonimizando vai enteira no .md, sen .csv á parte.",
+ "ocr.fallou": "o lector de imaxes (Tesseract) fallou dúas veces neste ficheiro e non se gardou o resultado, para non arriscar que quede algo sen tapar. Próbao de novo; se se repite, pecha outros programas ou reinicia o ordenador. Código: {codigo}.",
+ "ocr.tempo": "o lector de imaxes (Tesseract) tardou demasiado neste ficheiro e non se gardou o resultado, para non arriscar que quede algo sen tapar. Código: {codigo}.",
+ "ocr.segue_pendente": "O documento segue pendente de revisión: ábreo de novo na lista e volve confirmalo.",
+ "zip.motivo.ocr_fallou": "o lector de imaxes fallou neste documento",
+ "zip.motivo.ocr_parado": "o lector de imaxes fallou en 3 documentos seguidos: parouse e non se creou o .zip",
+ "web.parado": "Proceso parado: o lector de imaxes fallou en 3 documentos seguidos. Procesáronse {n} de {total} ficheiro(s); o resto non se tocou. Reinicia o ordenador e volve probar cos que faltan.",
+ "auto.erros_parado": "<strong>{n} ficheiro(s) NON se puideron anonimizar:</strong>",
+ "auto.parado": "<strong>Paramos o proceso:</strong> o lector de imaxes fallou en 3 documentos seguidos. Os {n} ficheiro(s) restantes non se tocaron. Reinicia o ordenador e volve probar con eles.",
+ "inicio.js.parado": "⏹ Proceso parado",
+ "informe_erro.titulo": "Informe técnico do fallo",
+ "informe_erro.explicacion": "Non leva nomes de ficheiro nin datos dos documentos. O programa non o envía: se queres axuda, cópiao e mándao ti a jllfontan@gmail.com.",
+ "informe_erro.copiar": "Copiar informe",
+ "informe_erro.copiado": "Copiado"
 }

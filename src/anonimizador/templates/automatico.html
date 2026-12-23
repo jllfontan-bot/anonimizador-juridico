@@ -7,7 +7,7 @@
 {% set erros = erros|default([]) %}
 {% set cancelado = cancelado|default(false) %}
 <div class="progreso rematado" role="status">
-  <h2>{% if cancelado %}{{ t("inicio.js.cancelado") }}{% else %}{{ t("inicio.js.rematado") }}{% endif %}</h2>
+  <h2>{% if cancelado %}{{ t("inicio.js.cancelado") }}{% elif parado %}{{ t("inicio.js.parado") }}{% else %}{{ t("inicio.js.rematado") }}{% endif %}</h2>
   {% set total_n = total|default(resultados|length + erros|length) %}
   {% set pct = (feitos|default(total_n) * 100 / total_n)|int if total_n else 100 %}
   <div class="barra"><div class="feito" style="width:{{ pct }}%"></div></div>
@@ -15,16 +15,18 @@
   <div class="ficheiro-actual">
     {{ t("auto.correctos", n=resultados|length, total=total_n) }}{% if erros %}; <strong>{{ t("auto.con_erro", n=erros|length) }}</strong>{% endif %}.
     {% if cancelado %}{{ t("auto.cancelaches", n=total_n - feitos)|safe }}{% endif %}
+    {% if parado %}<div style="word-break:normal;">{{ t("auto.parado", n=total_n - feitos)|safe }}</div>{% endif %}
   </div>
 </div>
 {% if erros %}
 <div class="erro">
-  {{ t("auto.erros", n=erros|length)|safe }}
+  {{ t("auto.erros_parado" if parado else "auto.erros", n=erros|length)|safe }}
   <ul>
     {% for e in erros %}<li><code>{{ e.ruta }}</code> — {{ e.mensaxe }}</li>{% endfor %}
   </ul>
 </div>
 {% endif %}
+{% if informe_erro %}{% from "_informe_erro.html" import informe_erro as bloque_informe with context %}{{ bloque_informe(informe_erro) }}{% endif %}
 {% set total_risco_alto = resultados|sum(attribute="n_risco_alto") %}
 <div class="aviso-ok">
   {{ t("auto.sen_revision", n=resultados|length) }}
