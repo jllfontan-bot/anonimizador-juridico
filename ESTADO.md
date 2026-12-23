@@ -547,7 +547,7 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
   usuarios (sen despregue gradual: con tan poucos equipos afectados, o 10 % atrasaría o arranxo e diría pouco). Publícase soa ao
   aprobar. Novidades es-ES e gl-ES iguais ás do repo; prezo, propiedades, idades e opcións sen cambios.
 - **Publicada na Microsoft Store o 23/12/2026** (Partner Center: envío 9 en vivo, visto ás 20:31). Os datos de peches tardan uns días.
-- Seguinte, cada paso co si do usuario: etiqueta `msix-v1.2.3` en `42b0982` (o commit do paquete; ollo, a etiqueta lanza outra
-  montaxe, que non se sobe), release en Joinup, e comparar os peches da 1.2.3 cos da 1.2.2 en Partner Center.
+- Etiqueta `msix-v1.2.3` posta en `42b0982` o 23/12, co si do usuario; a montaxe que lanzou non se sobe á Store.
+- Seguinte, co si do usuario: release en Joinup; e cara ao 7/01/2027, comparar en Partner Center os peches da 1.2.3 cos da 1.2.2.
   Modelo: Sonnet · Esforzo: medio.
 - Batería completa no Mac (en 8 partes): 1541 tests OK (1 omitido).
