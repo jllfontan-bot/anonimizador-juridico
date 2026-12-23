@@ -512,7 +512,7 @@ Parte de `claude/musing-gauss-b6bd22` (4728857) e lévaa dentro: fusionar esta n
 
 ## Anonimizador 1.2.3: caídas do lector de imaxes (rama `claude/anonimizador-1-2-3-tesseract-f27278`, 23/12/2026)
 
-Rama subida o 23/12 co si do usuario, só para montar o paquete de proba: sen `main`, sen etiquetas, sen enviar á Store. Parte de `5932478`.
+Rama subida e levada a `main` o 23/12, co si do usuario; sen etiquetas e sen enviar á Store. Parte de `5932478`.
 
 Por que: peches inesperados que recolle Partner Center. O máis probable, **sen confirmar nun equipo afectado**, é que caia `tesseract.exe`.
 - `lector_imaxes.py`: único punto que chama a Tesseract. Dous intentos; despois `OcrFallido`, e o ficheiro rexéitase enteiro. Tamén ao
@@ -547,6 +547,5 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
 - **Borrador en Partner Center (23/12, envío 9), SEN enviar:** `Anonimizador-juridico-1.2.3.0-x64.msix` (subiuno o usuario; «Validated»;
   o 1.2.2.0 quitado), novidades es-ES e gl-ES (pegadas iguais ás do repo) e despregue gradual ao 10 %. Publicación automática ao
   aprobar. Prezo, propiedades, idades e opcións sen cambios.
-- Seguinte, cada paso co si do usuario: levar a rama a `main` (a Store enlaza alí a política de privacidade) e premer «Enviar para
-  certificación». Despois: vixiar os peches da 1.2.3 en Partner Center e subir a porcentaxe. Modelo: Sonnet · Esforzo: medio.
+- Seguinte, co si do usuario: premer «Enviar para certificación». Despois: vixiar os peches da 1.2.3 en Partner Center e subir a porcentaxe. Modelo: Sonnet · Esforzo: medio.
 - Batería completa no Mac (en 8 partes): 1541 tests OK (1 omitido).
