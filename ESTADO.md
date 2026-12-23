@@ -528,9 +528,13 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
   - `msvcp140.dll`: antes cargábase a de System32 (14.44); agora, a do paquete.
   - Xanela real: 8 peches (5 cun lote en marcha), todos con saída 0 e sen nada en `anonimizador-peches.log`.
   - O Tesseract do paquete 1.2.2, solto, bloquéao o Control intelixente de aplicacións (`OCR-SO4551`): non se esquivou.
-- Sen probar: un Windows que de verdade non teña Visual C++; o `.msix` da 1.2.3 (hai que montalo en GitHub, precisa push);
-  repetir alí os códigos `0xC00000FD`/`0xC0000409` (co límite de memoria desta proba saíu `1`).
+- **Paquete `1.2.3.0` montado** dende `42b0982` (execución `51394790239`, en verde), en `~/Documents/anonimizador-xuridico/msix-20261223-1.2.3/`;
+  o da Store, SHA-256 `5d1d6302…`. Tesseract idéntico ao da 1.2.2 (45 de 45). Dez bibliotecas indirectas de Python, sen fixar, subiron
+  de versión menor (idna, langcodes, preshed...). Co Python do propio paquete, sen instalar: 344 probas en Windows, 2 fallos que non son
+  desta versión (un `.csv` ancho, que xa fallaba en novembro, e unha proba só para Mac e Linux).
+- Sen probar: o paquete instalado (o Control intelixente de aplicacións bloquea o asinado con certificado de proba); un Windows que de
+  verdade non teña Visual C++; repetir alí os códigos `0xC00000FD`/`0xC0000409` (co límite de memoria desta proba saíu `1`).
 - Pendente: o Reductor de tokens (outro repo) chama a Tesseract igual e precisa o mesmo arranxo; os manuais en PDF non falan do informe.
 - Resto no portátil: `C:\Users\Public\Documents\proba-1.2.3-23-12` (borrar co permiso do usuario).
-- Seguinte, co si do usuario: subir a rama e montar o `.msix`; probalo instalado; despois, Store. Modelo: Sonnet · Esforzo: medio.
+- Seguinte, co si do usuario: levar a `main` (a Store enlaza alí a política de privacidade) e enviar á Store, mellor con despregue gradual. Modelo: Sonnet · Esforzo: medio.
 - Batería completa no Mac (en 8 partes): 1541 tests OK (1 omitido).
