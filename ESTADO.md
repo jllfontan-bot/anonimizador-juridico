@@ -548,6 +548,19 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
   aprobar. Novidades es-ES e gl-ES iguais ás do repo; prezo, propiedades, idades e opcións sen cambios.
 - **Publicada na Microsoft Store o 23/12/2026** (Partner Center: envío 9 en vivo, visto ás 20:31). Os datos de peches tardan uns días.
 - Etiqueta `msix-v1.2.3` posta en `42b0982` o 23/12, co si do usuario; a montaxe que lanzou non se sobe á Store.
-- Seguinte, co si do usuario: release en Joinup; e cara ao 7/01/2027, comparar en Partner Center os peches da 1.2.3 cos da 1.2.2.
+- **Seguinte (24/12): release 1.2.3 en Joinup.** O usuario xa deu o si á publicación con esta nota (23/12); falta que entre el en EU Login.
+  Alta en `https://interoperable-europe.ec.europa.eu/collection/it-ai-justice-toolbox/solution/anonimizador-juridico/release/add`;
+  nome sen a versión, «Authored on» 23/12/2026, sen tocar a ficha da solución. Nota:
+
+  > More stable reading of images, scans and screenshots. If the image reader (Tesseract) fails, the program tries a second time. If it fails again, the result for that file is not saved and an error code is shown, so that nothing is left uncovered by mistake. In a folder or a .zip, processing stops after three documents in a row with this failure. Files already finished are kept, but an incomplete .zip is not created.
+  >
+  > When something fails, the "Copy report" button copies a technical summary with no file names or document data. The program does not send it: you choose whether to share it. The program also now includes a Visual C++ component that it previously took from Windows.
+  >
+  > Always review the result: no automatic detection finds everything.
+  >
+  > Microsoft Store: https://apps.microsoft.com/detail/9PK1J429MNN5
+  > Source code (tag msix-v1.2.3): https://github.com/jllfontan-bot/anonimizador-juridico/tree/msix-v1.2.3
+
+- Cara ao 7/01/2027: comparar en Partner Center os peches da 1.2.3 cos da 1.2.2.
   Modelo: Sonnet · Esforzo: medio.
 - Batería completa no Mac (en 8 partes): 1541 tests OK (1 omitido).
