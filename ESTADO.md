@@ -544,5 +544,9 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
   sen certificado) e borráronse a instantánea e os ficheiros de proba.
 - Pendente: o Reductor de tokens (outro repo) chama a Tesseract igual e precisa o mesmo arranxo; os manuais en PDF non falan do informe.
 - Resto no portátil: `C:\Users\Public\Documents\proba-1.2.3-23-12` (borrar co permiso do usuario).
-- Seguinte, co si do usuario: levar a `main` (a Store enlaza alí a política de privacidade) e enviar á Store, mellor con despregue gradual. Modelo: Sonnet · Esforzo: medio.
+- **Borrador en Partner Center (23/12, envío 9), SEN enviar:** `Anonimizador-juridico-1.2.3.0-x64.msix` (subiuno o usuario; «Validated»;
+  o 1.2.2.0 quitado), novidades es-ES e gl-ES (pegadas iguais ás do repo) e despregue gradual ao 10 %. Publicación automática ao
+  aprobar. Prezo, propiedades, idades e opcións sen cambios.
+- Seguinte, cada paso co si do usuario: levar a rama a `main` (a Store enlaza alí a política de privacidade) e premer «Enviar para
+  certificación». Despois: vixiar os peches da 1.2.3 en Partner Center e subir a porcentaxe. Modelo: Sonnet · Esforzo: medio.
 - Batería completa no Mac (en 8 partes): 1541 tests OK (1 omitido).
