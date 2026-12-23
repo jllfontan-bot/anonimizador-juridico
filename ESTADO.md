@@ -532,13 +532,16 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
   o da Store, SHA-256 `5d1d6302…`. Tesseract idéntico ao da 1.2.2 (45 de 45). Dez bibliotecas indirectas de Python, sen fixar, subiron
   de versión menor (idna, langcodes, preshed...). Co Python do propio paquete, sen instalar: 344 probas en Windows, 2 fallos que non son
   desta versión (un `.csv` ancho, que xa fallaba en novembro, e unha proba só para Mac e Linux).
-- Sen probar: o paquete instalado (o Control intelixente de aplicacións bloquea o asinado con certificado de proba); un Windows que de
-  verdade non teña Visual C++; repetir alí os códigos `0xC00000FD`/`0xC0000409` (co límite de memoria desta proba saíu `1`).
+- Sen probar: un Windows que de verdade non teña Visual C++; o paquete instalado nun PC x64 (no portátil bloquéao o Control
+  intelixente de aplicacións).
 - **Máquina virtual (Windows 11 ARM 26H2, Control intelixente desactivado), 23/12, co paquete 1.2.3 sen instalar:** OCR co seu propio
   Tesseract; sen memoria, rexeita e para en 3 de 6 (`OCR-1`, `OCR-C000009A`); sen límite, 6 de 6; 4 peches da xanela real, saída 0.
   O `msvcp140.dll` do sistema alí é o 14.24: a 1.2.2 usa ese, a 1.2.3 o seu. Ningunha biblioteca do paquete 1.2.2 ten o fallo coñecido
   dos `std::mutex` cun `msvcp140` vello, así que esa DLL **non** explica os peches de Partner Center.
-  Ten instalada a 1.2.2 da Store e o seu cartafol Documentos é o do Mac: instalar a 1.2.3 substituiríaa. Sen facer.
+- **Paquete 1.2.3 INSTALADO na máquina virtual (23/12, co si do usuario), enriba da 1.2.2 da Store:** arrinca; 3 de 3 ficheiros ben;
+  facendo caer `tesseract.exe` con `0xC00000FD`, o informe di `OCR-C00000FD` e o lote para en 3 de 6; pechar cun lote en marcha e
+  reabrir, sen procesos soltos e con «saída normal». Rexistro de correspondencias sen cambios. Volveuse á instantánea (1.2.2 da Store,
+  sen certificado) e borráronse a instantánea e os ficheiros de proba.
 - Pendente: o Reductor de tokens (outro repo) chama a Tesseract igual e precisa o mesmo arranxo; os manuais en PDF non falan do informe.
 - Resto no portátil: `C:\Users\Public\Documents\proba-1.2.3-23-12` (borrar co permiso do usuario).
 - Seguinte, co si do usuario: levar a `main` (a Store enlaza alí a política de privacidade) e enviar á Store, mellor con despregue gradual. Modelo: Sonnet · Esforzo: medio.
