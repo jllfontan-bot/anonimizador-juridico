@@ -77,7 +77,10 @@ Desarrollado con la ayuda de Claude, la inteligencia artificial de Anthropic. El
 AGRADECIMIENTOS
 A José Manuel Piñeiro, por sus ideas, aportaciones y correcciones para llevar a buen término esta aplicación.
 
-**Novedades de esta versión (1.2.3):**
+**Novedades de esta versión (1.2.4):**
+Corrección importante. En PDF escaneados y en fotos o imágenes de documentos, una página de lado o del revés podía guardarse sin tapar nada y sin avisar; ahora se endereza antes de leerla (tarda más). En las tablas de Word y ODT, y en las tablas con los rótulos en la primera columna y una persona en cada columna (también en hojas de cálculo, .csv y PDF), algún nombre o DNI podía quedar a la vista o llevar el código de otra persona; ahora se unen el nombre, los apellidos y el DNI de cada persona, estén en filas o en columnas. Si anonimizaste escaneos girados o documentos con tablas así con una versión anterior, revísalos o anonimízalos de nuevo a partir del original. En las tablas también se tapan menos palabras que no son personas, como cofradías, cooperativas o rótulos de formulario. Límites: en las tablas de un PDF sin líneas, en las escaneadas y en las giradas dentro de un .txt o .md con más texto puede escaparse algún nombre. Revisa siempre el resultado: ninguna detección automática lo encuentra todo.
+
+**Novedades de la versión 1.2.3:**
 Más estabilidad al leer imágenes, escaneos y capturas. Si el lector de imágenes (Tesseract) falla, el programa lo intenta una segunda vez; si vuelve a fallar, no guarda el resultado de ese archivo y lo avisa con un código, para no arriesgar que quede algo sin tapar. En una carpeta o un .zip, se para tras 3 documentos seguidos con ese fallo, en lugar de repetirlo en todos los demás; los archivos ya hechos se conservan, pero un .zip a medias no se crea. Cuando algo falla, el botón «Copiar informe» copia un resumen técnico sin nombres de archivo ni datos de los documentos: el programa no lo envía, lo mandas tú si quieres ayuda. Además, el programa lleva dentro un componente de Visual C++ que antes tomaba de Windows. Revisa siempre el resultado: ninguna detección automática lo encuentra todo.
 
 **Novedades de la versión 1.2.2:**
@@ -173,7 +176,10 @@ Desenvolvido coa axuda de Claude, a intelixencia artificial de Anthropic. O prog
 AGRADECEMENTOS
 A José Manuel Piñeiro, polas súas ideas, achegas e correccións para levar a bo termo esta aplicación.
 
-**Novidades desta versión (1.2.3):**
+**Novidades desta versión (1.2.4):**
+Corrección importante. En PDF escaneados e en fotos ou imaxes de documentos, unha páxina de lado ou do revés podía gardarse sen tapar nada e sen avisar; agora endereítase antes de lela (tarda máis). Nas táboas de Word e ODT, e nas táboas cos rótulos na primeira columna e unha persoa en cada columna (tamén en follas de cálculo, .csv e PDF), algún nome ou DNI podía quedar á vista ou levar o código doutra persoa; agora únense o nome, os apelidos e o DNI de cada persoa, estean en filas ou en columnas. Se anonimizaches escaneos xirados ou documentos con táboas así cunha versión anterior, revísaos ou anonimízaos de novo a partir do orixinal. Nas táboas tamén se tapan menos palabras que non son persoas, como confrarías, cooperativas ou rótulos de formulario. Límites: nas táboas dun PDF sen liñas, nas escaneadas e nas xiradas dentro dun .txt ou .md con máis texto pode escaparse algún nome. Revisa sempre o resultado: ningunha detección automática o atopa todo.
+
+**Novidades da versión 1.2.3:**
 Máis estabilidade ao ler imaxes, escaneos e capturas. Se o lector de imaxes (Tesseract) falla, o programa téntao unha segunda vez; se volve fallar, non garda o resultado dese ficheiro e avísao cun código, para non arriscar que quede algo sen tapar. Nun cartafol ou nun .zip, para tras 3 documentos seguidos con ese fallo, no canto de repetilo en todos os demais; os ficheiros xa feitos consérvanse, pero un .zip a medias non se crea. Cando algo falla, o botón «Copiar informe» copia un resumo técnico sen nomes de ficheiro nin datos dos documentos: o programa non o envía, mándalo ti se queres axuda. Ademais, o programa leva dentro un compoñente de Visual C++ que antes tomaba de Windows. Revisa sempre o resultado: ningunha detección automática o atopa todo.
 
 **Novidades da versión 1.2.2:**
