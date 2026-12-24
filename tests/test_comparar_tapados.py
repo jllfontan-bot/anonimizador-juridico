@@ -5,6 +5,7 @@ import os
 # Estas probas escribíronse coa interface e os códigos en galego (PERSOA_...).
 os.environ.setdefault("ANONIMIZADOR_IDIOMA", "gl")
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -78,6 +79,8 @@ class TestLugaresTapados(unittest.TestCase):
 
 class TestCache(unittest.TestCase):
     def test_clave_por_codigo_lote_e_ids_e_nunca_para_un_cartafol(self):
+        if shutil.which("git") is None:
+            self.skipTest("sen git instalado")
         # Precisa un repo de git con historia (o commit anterior ao último que tocou src/ ou config/).
         pai = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD~1"], cwd=RAIZ,
                              capture_output=True, text=True)

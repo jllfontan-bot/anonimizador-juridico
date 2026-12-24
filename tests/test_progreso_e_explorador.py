@@ -82,7 +82,7 @@ class TestExplorador(unittest.TestCase):
     def test_vista_de_equipo_lista_a_raiz_en_mac_e_linux(self):
         with mock.patch.object(explorador.sys, "platform", "linux"):
             r = explorador.listar(explorador.EQUIPO)
-        self.assertEqual(r["ruta"], "/")
+        self.assertEqual(r["ruta"], os.path.abspath(os.sep))  # «/»; se se executa en Windows, «C:\\»
         self.assertIsNone(r["pai"])
 
     def test_vista_de_equipo_en_windows_lista_as_unidades(self):

@@ -1,7 +1,8 @@
 """Que pasa cando o lector de imaxes (Tesseract) cae.
 
-Úsase un `tesseract` falso, posto diante no PATH, que morre cun sinal as
-veces que se lle pide e, despois, chama ao de verdade. O importante: un
+Úsase un `tesseract` falso, posto diante no PATH, que morre (cun sinal; en
+Windows, co código dunha caída real) as veces que se lle pide e, despois,
+chama ao de verdade. O importante: un
 ficheiro cunha imaxe sen ler NUNCA sae coma se estivese ben."""
 import os
 
@@ -19,6 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 import docx
+import pytesseract
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -46,6 +48,24 @@ fi
 exec "{real}" "$@"
 """
 
+# O mesmo para Windows, onde non hai `sh` nin sinais: sae con 0xC00000FD, unha das caídas vistas alí.
+_FALSO_WINDOWS = """@echo off
+if "%~1"=="--version" goto real
+if "%~1"=="--list-langs" if not exist "%~dp0caer_en_idiomas" goto real
+set /p n=<"%~dp0quedan"
+if %n% GTR 0 goto caer
+:real
+"{real}" %*
+exit %errorlevel%
+:caer
+set /a n-=1
+>"%~dp0quedan" echo %n%
+>>"%~dp0caidas" echo x
+exit -1073741571
+"""
+_WINDOWS = os.name == "nt"
+_CAIDA = "OCR-C00000FD" if _WINDOWS else "OCR-SIG11"
+
 
 def _imaxe(texto: str = f"Comparece {_NOME}, con DNI 30014811-Z") -> bytes:
     imaxe = Image.new("RGB", (1500, 220), "white")
@@ -56,7 +76,7 @@ def _imaxe(texto: str = f"Comparece {_NOME}, con DNI 30014811-Z") -> bytes:
     return datos.getvalue()
 
 
-@unittest.skipIf(os.name == "nt" or _TESSERACT is None, "precisa sh e Tesseract")
+@unittest.skipIf(_TESSERACT is None, "precisa Tesseract")
 class _ConLectorFalso(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -64,9 +84,12 @@ class _ConLectorFalso(unittest.TestCase):
         self.dir = Path(tmp.name)
         self.falso = self.dir / "falso"
         self.falso.mkdir()
-        guion = self.falso / "tesseract"
-        guion.write_text(_FALSO.format(real=_TESSERACT, dir=self.falso))
-        guion.chmod(0o755)
+        guion = self.falso / ("tesseract.cmd" if _WINDOWS else "tesseract")
+        if _WINDOWS:
+            guion.write_text(_FALSO_WINDOWS.format(real=_TESSERACT), encoding="oem")
+        else:
+            guion.write_text(_FALSO.format(real=_TESSERACT, dir=self.falso))
+            guion.chmod(0o755)
         self.caer(0)
         self.entrada = self.dir / "entrada"
         self.entrada.mkdir()
@@ -74,6 +97,8 @@ class _ConLectorFalso(unittest.TestCase):
         self.rexistro_dir = str(self.dir / "rexistro")
         for parche in (
             mock.patch.dict(os.environ, {"PATH": f"{self.falso}{os.pathsep}{os.environ['PATH']}"}),
+            # Windows só busca .exe no PATH: ao .cmd hai que chamalo pola súa ruta.
+            mock.patch.object(pytesseract.pytesseract, "tesseract_cmd", str(guion) if _WINDOWS else "tesseract"),
             mock.patch.object(lector_imaxes, "_PAUSA", 0),
         ):
             parche.start()
@@ -135,8 +160,8 @@ class TestReintento(_ConLectorFalso):
         with self.assertRaises(OcrFallido) as contexto:
             pipeline.cargar_documento_estruturado(str(self.entrada / "a.png"))
         self.assertEqual(self.caidas(), 2)
-        self.assertEqual(contexto.exception.codigo, "OCR-SIG11")
-        self.assertIn("OCR-SIG11", str(contexto.exception))
+        self.assertEqual(contexto.exception.codigo, _CAIDA)
+        self.assertIn(_CAIDA, str(contexto.exception))
 
     def test_se_cae_ao_pedir_os_idiomas_non_segue_en_ingles(self):
         (self.entrada / "a.png").write_bytes(_imaxe())
@@ -149,7 +174,7 @@ class TestReintento(_ConLectorFalso):
         (self.entrada / "Manuel Ferrandiz.png").write_bytes(_imaxe())
         self.caer(_SEMPRE)
         self.lote()
-        self.assertRegex(self.log.getvalue(), r"OCR-SIG11, intento 2 de 2: \d+x\d+; --oem 1 --psm \d+; ")
+        self.assertRegex(self.log.getvalue(), _CAIDA + r", intento 2 de 2: \d+x\d+; --oem 1 --psm \d+; ")
         self.assertNotIn("Ferrandiz", self.log.getvalue())
         self.assertNotIn(tempfile.gettempdir(), self.log.getvalue().replace(str(self.dir), ""))
 
@@ -171,7 +196,7 @@ class TestSenSaidaAMedias(_ConLectorFalso):
         datos = {"rexistro_dir": self.rexistro_dir}
         self.caer(_SEMPRE)
         paxina = cliente.post(f"/revisar/{sid}/confirmar", data=datos).get_data(as_text=True)
-        self.assertIn("OCR-SIG11", paxina)
+        self.assertIn(_CAIDA, paxina)
         self.assertIn("segue pendente", paxina)
         self.assertIn(sid, paxina)  # na lista de pendentes
         self.assertEqual(self.saidas(), [])

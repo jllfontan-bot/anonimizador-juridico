@@ -39,10 +39,13 @@ class TestDesktop(unittest.TestCase):
     def test_cae_ao_navegador_se_a_xanela_nativa_falla(self):
         """Caso Linux sen GTK+WebKit2 instalado: `webview.start()` falla en
         tempo de execución -- non ten que romper o programa, ten que abrir
-        o navegador coma reserva (có servidor xa arrincado)."""
+        o navegador coma reserva (có servidor xa arrincado). A pregunta que se
+        fai antes en Windows substitúese: é un cadro de verdade, á espera dun clic."""
         with mock.patch.object(desktop, "webview") as webview_falso, \
              mock.patch.object(desktop.web, "executar"), \
              mock.patch.object(desktop, "_agardar_servidor"), \
+             mock.patch.object(desktop, "_webview2_instalado", return_value=True), \
+             mock.patch.object(desktop, "_preguntar_abrir_no_navegador", return_value=True), \
              mock.patch.object(desktop, "webbrowser") as navegador_falso:
             webview_falso.start.side_effect = RuntimeError("sen backend GTK")
             desktop.executar(porto=5125)

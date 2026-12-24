@@ -102,7 +102,7 @@ class TestPdfNativoConservaFormato(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_saida_por_defecto_mantén_a_extension_pdf(self):
-        self.assertEqual(ruta_saida_por_defecto("/casos/escrito.pdf"), "/casos/escrito.anonimizado.pdf")
+        self.assertEqual(ruta_saida_por_defecto("/casos/escrito.pdf"), str(Path("/casos/escrito.anonimizado.pdf")))
 
     def test_anonimizar_e_gardar_produce_un_pdf_valido(self):
         entrada = self.dir / "escrito.pdf"

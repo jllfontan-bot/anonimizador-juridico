@@ -26,11 +26,11 @@ class TestRutaSaidaConCartafol(unittest.TestCase):
     def test_sen_cartafol_saida_mantén_o_comportamento_de_sempre(self):
         self.assertEqual(
             ruta_saida_por_defecto("/casos/doc1.txt"),
-            "/casos/doc1.anonimizado.txt",
+            str(Path("/casos/doc1.anonimizado.txt")),
         )
         self.assertEqual(
             ruta_saida_por_defecto("/casos/escrito.docx"),
-            "/casos/escrito.anonimizado.docx",
+            str(Path("/casos/escrito.anonimizado.docx")),
         )
 
     def test_con_cartafol_saida_vai_aí_en_vez_de_canda_o_orixinal(self):

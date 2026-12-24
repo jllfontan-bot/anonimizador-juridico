@@ -6,8 +6,11 @@ import os
 # Estas probas escribíronse coa interface e os códigos en galego (PERSOA_...).
 os.environ.setdefault("ANONIMIZADOR_IDIOMA", "gl")
 import json
+import shutil
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -25,6 +28,18 @@ def _pdf(ruta: Path, liñas: list) -> None:
     for i, liña in enumerate(liñas):
         p.insert_text((72, 100 + 24 * i), liña, fontsize=11)
     d.save(str(ruta))
+
+
+def _borrar(cartafol: str) -> None:
+    # A precarga do seguinte documento corre nun fío e pode estar aínda escribindo a
+    # previa: agardar a que remate e borrar sen fallar por iso (non é o que se proba).
+    for fio in [f for f in threading.enumerate() if f is not threading.current_thread() and f.daemon]:
+        fio.join(timeout=30)
+    for _ in range(5):
+        shutil.rmtree(cartafol, ignore_errors=True)
+        if not Path(cartafol).exists():
+            break
+        time.sleep(0.5)
 
 
 class TestModoCorpus(unittest.TestCase):
@@ -48,18 +63,7 @@ class TestModoCorpus(unittest.TestCase):
 
     def tearDown(self):
         corpus_revision.desactivar()
-        # A precarga do seguinte documento corre nun fío e pode estar aínda escribindo a
-        # previa: agardar a que remate e borrar sen fallar por iso (non é o que se proba).
-        import shutil
-        import threading
-        import time
-        for fio in [f for f in threading.enumerate() if f is not threading.current_thread() and f.daemon]:
-            fio.join(timeout=30)
-        for _ in range(5):
-            shutil.rmtree(self._tmp.name, ignore_errors=True)
-            if not Path(self._tmp.name).exists():
-                break
-            time.sleep(0.5)
+        _borrar(self._tmp.name)
 
     def _abrir(self, doc_id: str) -> str:
         r = self.client.get(f"/corpus/{doc_id}", follow_redirects=True)
@@ -158,7 +162,6 @@ class TestModoCorpus(unittest.TestCase):
     def _sen_esperar_polo_bloqueo(self, pedir) -> None:
         """Executa `pedir()` mentres outro fío ten o bloqueo (coma a precarga
         dun documento longo) e falla se queda esperando por el."""
-        import threading
         ocupado, soltar = threading.Event(), threading.Event()
 
         def precarga_longa():
@@ -261,7 +264,7 @@ class TestPropostasDeClaude(unittest.TestCase):
 
     def tearDown(self):
         corpus_revision.desactivar()
-        self._tmp.cleanup()
+        _borrar(self._tmp.name)
 
     def _abrir(self, doc_id):
         r = self.client.get(f"/corpus/{doc_id}", follow_redirects=True)

@@ -163,7 +163,7 @@ class TestNomeFicheiroAnonimizado(unittest.TestCase):
         nome do ficheiro NON se toca -- cambio compatible cara atrás."""
         self.assertEqual(
             ruta_saida_por_defecto("/casos/Jose Luis Lopez Rabadan.txt"),
-            "/casos/Jose Luis Lopez Rabadan.anonimizado.txt",
+            str(Path("/casos/Jose Luis Lopez Rabadan.anonimizado.txt")),
         )
 
     def test_entradas_do_zip_anonimizan_tamén_o_nome(self):

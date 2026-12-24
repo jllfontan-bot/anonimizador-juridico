@@ -425,8 +425,8 @@ class TestZips(_Base):
         resultado = self._converter_vixiando(self.raiz, lambda f: vistos.update({f: self._nomes(self.raiz)}))
         self.assertNotIn("caso-md/x.txt.md", " ".join(vistos[1]))
         self.assertIn("a.txt.md", vistos[1])
-        self.assertIn(str(Path("caso-md") / "x.txt.md"), vistos[2])
-        self.assertNotIn(str(Path("caso-md") / "y.txt.md"), vistos[2])
+        self.assertIn("caso-md/x.txt.md", vistos[2])  # `_nomes` da sempre «/»
+        self.assertNotIn("caso-md/y.txt.md", vistos[2])
         self.assertEqual(len(resultado.saidas), 3)
         self.assertTrue((self.raiz / "caso-md" / "y.txt.md").is_file())
 
@@ -443,7 +443,7 @@ class TestZips(_Base):
         for ruta in resultado.saidas:
             self._sen_datos(str(Path(ruta).relative_to(self.raiz)))
             self.assertEqual(Path(ruta).parent, Path(resultado.saidas[0]).parent)  # mesma carpeta
-        self.assertEqual(vistos[1][0], str(Path(resultado.saidas[0]).relative_to(self.raiz)))
+        self.assertEqual(vistos[1][0], Path(resultado.saidas[0]).relative_to(self.raiz).as_posix())
 
     def test_zip_de_entrada_anonimizando_carpeta_md_fixa_desde_o_primeiro(self):
         ruta_zip = self.dir / f"Expediente {_NOME}.zip"
