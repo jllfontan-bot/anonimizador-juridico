@@ -2534,6 +2534,7 @@ _ORGANISMOS_RE = re.compile(
     r"\b("
     r"xunta|generalitat|goberno|gobierno|"
     r"conselleri[ao]|consejeri[ao]|ministerio|"
+    r"confraria|cofradia|cooperativa|coop|"
     r"concello|ayuntamiento|deputacion|diputacion|"
     r"direccion\s+(?:xeral|general)|subdireccion|secretaria\s+(?:xeral|general|de\s+estado)|"
     r"delegacion|subdelegacion|xefatura|jefatura|"
@@ -2715,6 +2716,10 @@ def _quitar_organismos(entidade, texto: str) -> list:
         if not _e_organismo(resto) and not any(_peza_non_persoa(m.group().strip(), "") for m in re.finditer(r"[^,;]+", resto)):
             return [Entidade(cargo.end(), fin, resto, entidade.etiqueta, cela=entidade.cela, fila=entidade.fila,
                              nome_completo=entidade.nome_completo)]
+    # Unha cela dunha columna de nomes: xa se comprobou que non é un organismo, e "EL HADRI
+    # BENSALEM, SALMINA" perdía os apelidos (24/12/2026, FUGA: tomábanse por un cargo).
+    if entidade.cela and not _e_organismo(entidade.texto):
+        return [entidade]
     if entidade.etiqueta != "PERSOA" or not (
             _e_organismo(entidade.texto)
             or ("," in entidade.texto and any(
@@ -3100,6 +3105,7 @@ _CELAS_NON_NOME = frozenset("""
 desierto desierta desiertos desiertas deserto deserta vacante vacantes anulado anulada anulada
 sin adjudicar non adxudicado non adxudicada no adjudicado no adjudicada ninguno ninguna
 total totais totales subtotal subtotais subtotales
+descoñecido descoñecida descoñecidos descoñecidas desconocido desconocida desconocidos desconocidas
 """.split())
 _SIGNOS_BORDO_CELA = " \t\n,;.:()"
 
@@ -3164,6 +3170,7 @@ def _recortar_bordos_cela(texto: str, inicio: int, fin: int) -> tuple:
 # ("A1135", o final do NRP), ou 3 con asteriscos (o DNI enmascarado do BOE,
 # "***4567**"). Un número de 4 cifras solto (un ano) non vale.
 _CODIGO_CELA_RE = re.compile(r"[A-Za-z0-9*]+")
+_CODIGO_DE_PERSOA_RE = re.compile(r"(?:PERSOA|PERSONA|ID)_\d{6}")
 _CIF_RE = re.compile(r"[ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]")  # empresa, non persoa
 
 
@@ -3202,6 +3209,19 @@ def _titulares_da_cela_mixta(texto: str, inicio: int, fin: int, ocupado: list, f
     return atopadas
 
 
+def _titulares_das_pezas(texto: str, cela, ocupado: list) -> list:
+    """Os titulares dunha cela mixta, liña a liña ou coa cela enteira se así se
+    cobre máis texto: "Anxo Pardo\nMato" é unha persoa partida en dúas liñas."""
+    por_liñas = [t for inicio, fin in cela.pezas
+                 for t in _titulares_da_cela_mixta(texto, inicio, fin, ocupado, cela.fila)]
+    pezas = sorted(cela.pezas)
+    if len(pezas) < 2 or any(texto[a[1]:b[0]].strip() for a, b in zip(pezas, pezas[1:])):
+        return por_liñas
+    enteira = _titulares_da_cela_mixta(texto, pezas[0][0], pezas[-1][1], ocupado, cela.fila)
+    letras = lambda titulares: sum(len("".join(t.texto.split())) for t in titulares)
+    return enteira if letras(enteira) > letras(por_liñas) else por_liñas
+
+
 def _entidades_de_celas(texto: str, celas: list, ocupado: list, directas: list) -> list:
     """Entidades PERSOA/DOCUMENTO das celas de columnas de dato persoal.
     Os identificadores directos xa detectados (DNI con letra...) gañan:
@@ -3213,6 +3233,15 @@ def _entidades_de_celas(texto: str, celas: list, ocupado: list, directas: list) 
     persoas_por_fila = {}
     nome_da_fila = {cela.fila: cela.nome_completo for cela in celas if cela.nome_completo}  # táboas xiradas
     for cela in celas:
+        if cela.tipo == "MIXTA":
+            titulares = _titulares_das_pezas(texto, cela, ocupado)
+            # Só se é a cela enteira: con varios titulares nela, os seguintes pasos aínda
+            # teñen que completalos.
+            if cela.nome_completo and len(titulares) == 1 and "".join(titulares[0].texto.split()) == \
+                    "".join("".join(texto[a:b] for a, b in cela.pezas).split()).strip(",."):
+                titulares[0].nome_completo = cela.nome_completo
+            atopadas.extend(titulares)
+            continue
         for peza_inicio, peza_fin in cela.pezas:
             if cela.tipo == "CABECEIRA":
                 continue
@@ -3220,16 +3249,12 @@ def _entidades_de_celas(texto: str, celas: list, ocupado: list, directas: list) 
                 for e in directas:
                     if e.etiqueta in DOCUMENTOS_DE_IDENTIDADE and peza_inicio <= e.inicio < peza_fin:
                         e.fila = cela.fila
+                if _CODIGO_DE_PERSOA_RE.fullmatch(texto[peza_inicio:peza_fin].strip()):
+                    continue  # un documento xa anonimizado
                 for m in _CODIGO_CELA_RE.finditer(texto, peza_inicio, peza_fin):
                     if _e_codigo_de_documento(m.group()) and not any(ocupado[m.start():m.end()]):
                         atopadas.append(Entidade(m.start(), m.end(), m.group(), "DOCUMENTO_IDENTIDADE",
                                                  cela=True, fila=cela.fila))
-                continue
-            if cela.tipo == "MIXTA":
-                titulares = _titulares_da_cela_mixta(texto, peza_inicio, peza_fin, ocupado, cela.fila)
-                for e in titulares if cela.nome_completo else ():
-                    e.nome_completo = e.texto  # pode haber varios nunha cela
-                atopadas.extend(titulares)
                 continue
             for tramo_inicio, tramo_fin in _tramos_libres(peza_inicio, peza_fin, ocupado):
                 inicio, fin = _recortar_bordos_cela(texto, tramo_inicio, tramo_fin)
@@ -3776,8 +3801,9 @@ def _detectar(texto: str, celas: list | None = None):
     for entidade in entidades:
         if entidade.etiqueta == "PERSOA":
             _recortar_reina_sofia(entidade, texto)
-            _recortar_cargo_inicial(entidade, texto, texto_suavizado_completo)
+            # Nunha cela de nome "EL HADRI BENSALEM, SALMINA" son os apelidos, non un cargo.
             if not entidade.cela:
+                _recortar_cargo_inicial(entidade, texto, texto_suavizado_completo)
                 _recortar_iniciais_con_coma(entidade, texto)
                 _recortar_verbo_inicial(entidade, texto, texto_suavizado_completo)
     entidades = [e for e in entidades if not (e.etiqueta == "PERSOA" and not e.cela and _e_cargo_de_lugar(e, texto))]

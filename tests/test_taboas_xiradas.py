@@ -360,6 +360,32 @@ class TestTaboasNormaisDeWord(_Base):
         documento.save(self.dir / "aniñada.docx")
         self.sen_fugas(self.converter(self.dir / "aniñada.docx"))
 
+    def test_apelidos_que_parecen_outra_cousa(self):
+        """Formas vistas ao medir con táboas publicadas (24/12/2026); os nomes son inventados."""
+        texto = self.docx([["Apellidos, nombre", "NIF"], ["EL HADRI BENSALEM, SALMINA", "****6054*"],
+                           ["PÉREZ LÓPEZ, ANA", "****3186*"]])
+        for dato in ("HADRI", "BENSALEM", "SALMINA", "PÉREZ", "6054", "3186"):
+            self.assertNotIn(dato, texto)
+
+    def test_varios_titulares_partidos_en_liñas(self):
+        texto = self.docx([["Titular", "Orixe"], ["Ramiro Seivane Loureda, Delfín\nBarcia Loureda, Anxo Pardo\nMato", "Río Lobeira"],
+                           ["Ana Pérez Ruiz", "Río Fervenza"]])
+        for dato in ("Seivane", "Barcia", "Pardo", "Mato", "Pérez"):
+            self.assertNotIn(dato, texto)
+        self.assertIn("Río Lobeira", texto)
+
+    def test_entidades_e_palabras_soltas_quedan(self):
+        texto = self.docx([["Solicitante", "Servizo activo", "Persoa responsable"],
+                           ["Confraría de Pescadores de Cedeira", "Si", "Descoñecida"], ["Coop. O Rodo", "Si", "Descoñecida"],
+                           ["Ana Pérez Ruiz", "Si", "Descoñecida"]])
+        for dato in ("Confraría de Pescadores de Cedeira", "Coop. O Rodo", "| Si |", "Descoñecida"):
+            self.assertIn(dato, texto)
+        self.assertNotIn("Pérez", texto)
+
+    def test_formulario_en_branco(self):
+        texto = self.docx([["PRIMER APELLIDO:", "SEGUNDO APELLIDO:"], ["NOMBRE:", "CUERPO:"], ["DNI:", "FECHA:"]])
+        self.assertNotIn("PERSOA_", texto)
+
     def test_o_que_non_son_persoas_non_se_tapa(self):
         for n, filas in enumerate((
                 [["Nombre", "Descripción", "Precio"], ["Mesa", "De roble", "300"], ["Silla", "De pino", "50"]],

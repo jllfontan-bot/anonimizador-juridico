@@ -264,9 +264,9 @@ _TITULO_DOCUMENTO = re.compile(
 _TITULO_ALLEO = re.compile(
     r"centro|colexio|colegio|concello|localidad|municipio|provincia|rua|calle|enderezo|direccion|curso"
     r"|ciclo|modulo|materia|asignatura|estado|pais|lugar|cidade|ciudad|empresa|entidade|entidad|cargo"
-    r"|categoria|familia|grupo|observ")
+    r"|categoria|familia|grupo|observ|orixe|origen|procedencia|destino|activ|prazas|plazas")
 _DOCUMENTO_PLANO = re.compile(r"[XYZ]\d{5,8}[A-Z]?|\d{7,8}[- ]?[A-Z]|[A-Z]{2,3}\d{6}")
-_NON_PERSOA = frozenset("cifp ceip cpi cpr ies eoi cee san santa santo sl sa".split())
+_NON_PERSOA = frozenset("cifp ceip cpi cpr ies eoi cee san santa santo sl sa si sí no non un una unha río rio".split())
 _PARTICULAS = frozenset("de da do das dos del la las los y e i".split())
 _PROPORCION_COLUMNA = 0.6
 
@@ -482,7 +482,8 @@ def celas_xiradas(filas: list) -> tuple:
                 if d > c:
                     if d in rotulos:
                         break
-                    valores[d] = celas[d].strip()
+                    if not celas[d].strip().endswith(":"):  # outro rótulo: formulario en branco
+                        valores[d] = celas[d].strip()
             if valores:
                 por_columna.setdefault(c, []).append((fila, papel, clase, valores))
     saida, ocupadas, persoa = [], set(), 0
@@ -586,7 +587,8 @@ def celas_por_filas(filas: list) -> list:
         if len(celas) == 1 and ancho > 1 and not any(map(_parece_dato, celas.values())):
             continue
         for persoa in persoas:
-            presentes = [(c, papel, clase) for c, papel, clase in persoa if c in celas]
+            presentes = [(c, papel, clase) for c, papel, clase in persoa
+                         if c in celas and not celas[c].endswith(":")]  # ":": un rótulo de formulario
             nomes = [(c, clase) for c, papel, clase in presentes if papel != DOCUMENTO]
             liñas = _liñas_con_persoas(celas[nomes[0][0]]) if len(nomes) == 1 else []
             if liñas:  # varias persoas na mesma cela, unha por liña, cos seus documentos se casan
