@@ -565,15 +565,23 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
   Modelo: Sonnet · Esforzo: medio.
 - Batería completa no Mac (en 8 partes): 1541 tests OK (1 omitido).
 
-## Fugas nas táboas de Word e nas táboas xiradas (rama local `fugas-taboas`, 24/12/2026)
+## Fugas en táboas e en escaneos xirados (rama local `fugas-taboas`, 24/12/2026)
 
 Sen subir, sen etiqueta e sen cambio de versión. Parte de `a1b08e8`. Atopadas ao probar o Reductor; a 1.2.3 publicada téñenas.
 - **Táboas normais de .docx/.odt** («Nombre | Apellidos | DNI»): non pasaban pola detección por columnas e quedaban nomes á vista,
   sen aviso. **Táboas xiradas** (rótulos na primeira columna, unha persoa por columna): nomes á vista ou co código doutra persoa.
 - Arranxo no motor, igual ca no Reductor (`192ef09` e `e44cbf5` do seu repo): `taboas_pdf.celas_xiradas` e `celas_por_filas`; `lectura`,
   `follas_anonimizadas`, `pdf_estrutura`, `ner`, `resolution` e `recognizers`. O nome repartido en celas vai enteiro ao rexistro, co seu DNI.
-- Probas: `test_taboas_xiradas.py` (27) e `test_taboas_saida.py` (5: o documento entregado en .docx, .odt, .xlsx, .csv e .pdf, a revisión,
-  o .zip e a reversión). Batería completa no Mac: 1.573, todas ben (1 omitida, a de sempre).
+- Medido con 221 táboas reais do BOE e do DOG pasadas a Word (10.939 celas): en 455 tapa máis ou igual ca antes e en 159 menos (case
+  todas, provincias que saían coma persoas). De aí saíron máis correccións (`c3a2bc6` do Reductor): apelidos que parecen un cargo
+  («EL HADRI BENSALEM, SALMINA» (nome inventado)), titular partido en liñas, e xa non se tapan confrarías, cooperativas, ríos nin rótulos en branco.
+- Probas: `test_taboas_xiradas.py` (31) e `test_taboas_saida.py` (5: o documento entregado en .docx, .odt, .xlsx, .csv e .pdf, a revisión,
+  o .zip e a reversión).
+- **Escaneos xirados ou do revés (`7e07b52`): a fuga máis grave das tres.** Se a primeira lectura daba 12 letras "fiables" (o lixo dunha páxina
+  do revés xa as dá), non se probaba a xirar e o PDF saía SEN TAPAR. Agora o fiable ten que ser polo menos a metade do lido. 14 páxinas
+  reais xiradas 90, 180 e 270 graos: antes dábanse por boas sen endereitar 39 de 42; agora lense as 42 igual ca dereitas.
+- Batería completa no Mac: 1.578, todas ben (1 omitida, a de sempre). Windows 11 (Lenovo, sen instalar) e Ubuntu 24.04: só fallan probas pola
+  propia proba (rutas con `/`, git, ficheiro en uso, un cadro de diálogo que agarda un clic); detalle no `ESTADO.md` do Reductor.
 - Límites: táboas dun PDF sen liñas, escaneos e táboas xiradas dentro dun .txt/.md con máis texto seguen dependendo do NER.
 - Pendente, co si do usuario: versión (proposta: 1.2.4), novidades, proba en Windows, subir, etiqueta e Store. Probar antes con documentos
   reais, por se tapa de máis. Modelo: Opus · Esforzo: alto.
