@@ -567,7 +567,7 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
 
 ## Fugas en táboas e en escaneos xirados (rama local `fugas-taboas`, 24/12/2026)
 
-Sen subir, sen etiqueta e sen cambio de versión. Parte de `a1b08e8`. Atopadas ao probar o Reductor; a 1.2.3 publicada téñenas.
+Sen subir e sen etiqueta. **Versión 1.2.4 preparada** (`b676c93`: `VERSION`, `instalador.nsi` e novidades en es/gl na ficha). Parte de `a1b08e8`. Atopadas ao probar o Reductor; a 1.2.3 publicada téñenas.
 - **Táboas normais de .docx/.odt** («Nombre | Apellidos | DNI»): non pasaban pola detección por columnas e quedaban nomes á vista,
   sen aviso. **Táboas xiradas** (rótulos na primeira columna, unha persoa por columna): nomes á vista ou co código doutra persoa.
 - Arranxo no motor, igual ca no Reductor (`192ef09` e `e44cbf5` do seu repo): `taboas_pdf.celas_xiradas` e `celas_por_filas`; `lectura`,
@@ -580,8 +580,13 @@ Sen subir, sen etiqueta e sen cambio de versión. Parte de `a1b08e8`. Atopadas a
 - **Escaneos xirados ou do revés (`7e07b52`): a fuga máis grave das tres.** Se a primeira lectura daba 12 letras "fiables" (o lixo dunha páxina
   do revés xa as dá), non se probaba a xirar e o PDF saía SEN TAPAR. Agora o fiable ten que ser polo menos a metade do lido. 14 páxinas
   reais xiradas 90, 180 e 270 graos: antes dábanse por boas sen endereitar 39 de 42; agora lense as 42 igual ca dereitas.
-- Batería completa no Mac: 1.578, todas ben (1 omitida, a de sempre). Windows 11 (Lenovo, sen instalar) e Ubuntu 24.04: só fallan probas pola
-  propia proba (rutas con `/`, git, ficheiro en uso, un cadro de diálogo que agarda un clic); detalle no `ESTADO.md` do Reductor.
+- Batería completa no Mac: 1.578, todas ben (1 omitida, a de sempre). Probas adaptadas a Windows (as 10 que
+  fallaban alí e `test_lector_caido`, que se omitía enteiro). En Windows 11 (Lenovo, sen
+  instalar): 1.578, ningún fallo, 18 omitidas (15 polo corpus, que no Mac si pasan). Ubuntu 24.04: só fallaba a que precisa git, que agora se omite.
+- As **imaxes soltas** xiradas tiñan a mesma fuga: cunha páxina chea de texto, a 1.2.3 deixaba á vista os 10 nomes; agora, ningún.
+- **Instalado de verdade na máquina virtual** (Windows 11 ARM, 24/12, co si do usuario; volveuse á instantánea): `.exe` enriba do da 1.2.2 co
+  programa aberto e `.msix` (certificado de proba) enriba da 1.2.2 da Store; abre, pecha, conserva rexistro e códigos, desinstálase. Tamén sen
+  as bibliotecas de Visual C++ en Windows: usa as súas. Sen probar: instalado nun PC x64 e o instalador comprimido.
 - Límites: táboas dun PDF sen liñas, escaneos e táboas xiradas dentro dun .txt/.md con máis texto seguen dependendo do NER.
-- Pendente, co si do usuario: versión (proposta: 1.2.4), novidades, proba en Windows, subir, etiqueta e Store. Probar antes con documentos
-  reais, por se tapa de máis. Modelo: Opus · Esforzo: alto.
+- Pendente, co si do usuario en cada paso: subir a rama e levala a `main`, etiqueta `msix-v1.2.4`, probar o paquete que saia e enviar á Store.
+  Sen probar con documentos reais (o usuario non ten). Modelo: Sonnet · Esforzo: medio.
