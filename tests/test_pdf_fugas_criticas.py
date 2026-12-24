@@ -613,6 +613,23 @@ class TestA21EscaneoDeLado(_Base):
                 self.assertNotIn("perez", lido, f"apelido lexible xirando a saída: {lido!r}")
                 self.assertNotRegex(lido, r"1234\s?5678", f"DNI lexible xirando a saída: {lido!r}")
 
+    def test_escaneo_do_reves_e_con_moito_texto(self):
+        """O lixo dunha páxina xirada tamén dá letras "fiables" (máis de 12,
+        e centos se ten moito texto): non abonda para dar por boa a lectura."""
+        longo = ["Comparece Manuel Ferrándiz Salcedo, con DNI 30014811H,"] + [
+            f"{n}. La parte demandada presentó sus alegaciones en plazo." for n in range(1, 8)
+        ] + ["Firma: Lucía Otero Baamonde, vecina de Ourense."]
+        for nome, liñas, xiro in (("curto", _LIÑAS_DATOS, 180), ("longo", longo, 90), ("longo", longo, 180),
+                                  ("longo", longo, 270)):
+            with self.subTest(texto=nome, xiro=xiro):
+                documento = fitz.open()
+                pagina = documento.new_page()
+                pagina.insert_image(pagina.rect, stream=_png_de_lado(liñas, xiro))
+                lido = _ocr_saida_xirada(self._procesar(documento, f"{nome}_{xiro}"), xiro)
+                for dato in ("perez", "ferrandiz", "salcedo", "otero", "baamonde", "30014811"):
+                    self.assertNotIn(dato, lido)
+                self.assertIn("vecin", lido)  # o resto segue lexible
+
     def test_paxina_dereita_non_se_xira_por_riba(self):
         """Non debe haber falso positivo: unha páxina escaneada NORMAL ten
         que seguir léndose (e tachándose) na súa orientación de sempre."""

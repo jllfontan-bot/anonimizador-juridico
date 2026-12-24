@@ -453,7 +453,11 @@ def _items_nativos(pagina: "fitz.Page") -> list:
 # exactamente o que nos importa: canto texto fiable se le.
 _CONFIANZA_OCR_MINIMA = 60  # a que reporta Tesseract por palabra (0-100)
 _LONGO_PALABRA_FIABLE = 3  # de menos letras, o lixo tamén "acerta"
-_PUNTUACION_OCR_ABONDA = 12  # caracteres fiables: por riba, non se tentean xiros
+_PUNTUACION_OCR_ABONDA = 12  # caracteres fiables para non tentar xiros
+# E ademais teñen que ser polo menos a metade do lido: do revés, unha páxina dá 13-20 caracteres
+# "fiables" (centos, se ten moito texto) entre moito lixo (28 % coma moito; dereita, máis do 90 %).
+# Sen isto non se xiraba: saía SEN TACHAR (24/12/2026).
+_PARTE_FIABLE_ABONDA = 0.5
 _XIROS_ALTERNATIVOS = (90, 180, 270)
 _MARXE_MINIMA_MELLORA_XIRO = 6  # un xiro só gaña se mellora CLARAMENTE, non por 1-2 puntos de ruído
 _NATIVAS_MAXIMAS_ZONA_VECTORIAL = 4
@@ -475,6 +479,12 @@ def _puntuacion_ocr(datos: dict) -> int:
         if valor >= _CONFIANZA_OCR_MINIMA:
             total += len(limpo)
     return total
+
+
+def _lectura_abonda(datos: dict, puntuacion: int) -> bool:
+    """A lectura xa é boa: non fai falta probar a xirar a páxina."""
+    lidos = sum(len(texto.strip()) for texto in datos["text"])
+    return puntuacion >= _PUNTUACION_OCR_ABONDA and puntuacion >= _PARTE_FIABLE_ABONDA * lidos
 
 
 # Máximo por páxina para Tesseract: se se cuelga (páxina enorme, imaxe
@@ -604,7 +614,7 @@ def _items_ocr(pagina: "fitz.Page", zona: "fitz.Rect | None" = None, id_zona: in
 
     xiro = 0
     mellor = _puntuacion_ocr(datos)
-    if mellor < _PUNTUACION_OCR_ABONDA:
+    if not _lectura_abonda(datos, mellor):
         for angulo in _XIROS_ALTERNATIVOS:
             matriz_xirada = fitz.Matrix(escala, escala).prerotate(angulo)
             pix_xirado, datos_xirados = _ocr_do_render(pagina, matriz_xirada, clip)
