@@ -165,10 +165,10 @@ def _sen_retornos(texto: str) -> str:
 
 
 def _celas_datos_persoais(texto: str, pezas: list) -> list:
-    """`CelaDatoPersoal` das columnas de dato persoal, folla a folla: pola
-    cabeceira (búscase nas primeiras filas con texto) e, nas columnas das
-    que non di nada ou se non a hai, polo contido (`papeis_da_taboa`)."""
-    from .taboas_pdf import CABECEIRA, CelaDatoPersoal, papeis_da_taboa, papel_da_cabeceira
+    """`CelaDatoPersoal` das celas de dato persoal, folla a folla. Primeiro
+    as táboas xiradas (`taboas_pdf.celas_xiradas`: rótulos en columna, unha
+    persoa por columna); o resto das filas, por columnas (`_celas_por_columna`)."""
+    from .taboas_pdf import CelaDatoPersoal, celas_xiradas
 
     celas = []
     por_folla: dict = {}
@@ -177,36 +177,64 @@ def _celas_datos_persoais(texto: str, pezas: list) -> list:
             por_folla.setdefault(peza.folla, {}).setdefault(peza.fila, []).append(peza)
     for folla, filas in por_folla.items():
         orde = sorted(filas)
-        papeis, fila_cabeceira = {}, None
-        for fila in orde[:_FILAS_CABECEIRA_MAXIMAS]:
-            papeis = {p.columna: papel for p in filas[fila]
-                      if (papel := papel_da_cabeceira(texto[p.inicio:p.fin], mixtas=True))}
-            if papeis:
-                fila_cabeceira = fila
-                break
-        desde = orde if fila_cabeceira is None else orde[orde.index(fila_cabeceira):]
-        ancho = 1 + max(p.columna for fila in desde for p in filas[fila])
-        valores = []
-        for fila in desde:
-            valores.append([""] * ancho)
-            for p in filas[fila]:
-                valores[-1][p.columna] = texto[p.inicio:p.fin]
-        extra, primeira = papeis_da_taboa(valores) if len(valores) > 1 else ([], 1)
-        papeis = {**{c: papel for c, papel in enumerate(extra) if papel}, **papeis}
-        if not papeis:
+        xiradas, ocupadas = celas_xiradas(
+            [(fila, {p.columna: texto[p.inicio:p.fin] for p in filas[fila]}) for fila in orde])
+        if not xiradas:
+            celas += _celas_por_columna(texto, folla, filas, orde)
             continue
-        if fila_cabeceira is None and primeira:
-            fila_cabeceira = orde[0]
-        for fila in orde:
-            if fila_cabeceira is not None and fila < fila_cabeceira:
+        peza_en = {(p.fila, p.columna): p for fila in ocupadas for p in filas.get(fila, ())}
+        for x in xiradas:
+            p = peza_en[x.fila, x.columna]
+            # Persoas numeradas por riba de calquera fila posible (Excel: 1.048.576).
+            celas.append(CelaDatoPersoal(x.tipo, [(p.inicio, p.fin)], folla * 10**7 + 5 * 10**6 + x.persoa,
+                                         x.nome_completo))
+        tramo: list = []
+        for fila in [*orde, None]:
+            if fila is not None and fila not in ocupadas:
+                tramo.append(fila)
+            elif tramo:
+                celas += _celas_por_columna(texto, folla, filas, tramo)
+                tramo = []
+    return celas
+
+
+def _celas_por_columna(texto: str, folla: int, filas: dict, orde: list) -> list:
+    """As celas das columnas de dato persoal das filas `orde`: pola cabeceira
+    (búscase nas primeiras filas con texto) e, nas columnas das que non di
+    nada ou se non a hai, polo contido (`papeis_da_taboa`)."""
+    from .taboas_pdf import CABECEIRA, CelaDatoPersoal, papeis_da_taboa, papel_da_cabeceira
+
+    papeis, fila_cabeceira = {}, None
+    for fila in orde[:_FILAS_CABECEIRA_MAXIMAS]:
+        papeis = {p.columna: papel for p in filas[fila]
+                  if (papel := papel_da_cabeceira(texto[p.inicio:p.fin], mixtas=True))}
+        if papeis:
+            fila_cabeceira = fila
+            break
+    desde = orde if fila_cabeceira is None else orde[orde.index(fila_cabeceira):]
+    ancho = 1 + max(p.columna for fila in desde for p in filas[fila])
+    valores = []
+    for fila in desde:
+        valores.append([""] * ancho)
+        for p in filas[fila]:
+            valores[-1][p.columna] = texto[p.inicio:p.fin]
+    extra, primeira = papeis_da_taboa(valores) if len(valores) > 1 else ([], 1)
+    papeis = {**{c: papel for c, papel in enumerate(extra) if papel}, **papeis}
+    if not papeis:
+        return []
+    if fila_cabeceira is None and primeira:
+        fila_cabeceira = orde[0]
+    celas = []
+    for fila in orde:
+        if fila_cabeceira is not None and fila < fila_cabeceira:
+            continue
+        for peza in filas[fila]:
+            papel = papeis.get(peza.columna)
+            if papel is None or peza.fin <= peza.inicio:
                 continue
-            for peza in filas[fila]:
-                papel = papeis.get(peza.columna)
-                if papel is None or peza.fin <= peza.inicio:
-                    continue
-                tipo = CABECEIRA if fila == fila_cabeceira else papel
-                # `fila` única no documento: une "Apelidos | Nome" da mesma persoa.
-                celas.append(CelaDatoPersoal(tipo, [(peza.inicio, peza.fin)], fila=folla * 10**7 + fila))
+            tipo = CABECEIRA if fila == fila_cabeceira else papel
+            # `fila` única no documento: une "Apelidos | Nome" da mesma persoa.
+            celas.append(CelaDatoPersoal(tipo, [(peza.inicio, peza.fin)], fila=folla * 10**7 + fila))
     return celas
 
 

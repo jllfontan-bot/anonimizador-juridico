@@ -564,3 +564,16 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
 - Cara ao 7/01/2027: comparar en Partner Center os peches da 1.2.3 cos da 1.2.2.
   Modelo: Sonnet · Esforzo: medio.
 - Batería completa no Mac (en 8 partes): 1541 tests OK (1 omitido).
+
+## Fugas nas táboas de Word e nas táboas xiradas (rama local `fugas-taboas`, 24/12/2026)
+
+Sen subir, sen etiqueta e sen cambio de versión. Parte de `a1b08e8`. Atopadas ao probar o Reductor; a 1.2.3 publicada téñenas.
+- **Táboas normais de .docx/.odt** («Nombre | Apellidos | DNI»): non pasaban pola detección por columnas e quedaban nomes á vista,
+  sen aviso. **Táboas xiradas** (rótulos na primeira columna, unha persoa por columna): nomes á vista ou co código doutra persoa.
+- Arranxo no motor, igual ca no Reductor (`192ef09` e `e44cbf5` do seu repo): `taboas_pdf.celas_xiradas` e `celas_por_filas`; `lectura`,
+  `follas_anonimizadas`, `pdf_estrutura`, `ner`, `resolution` e `recognizers`. O nome repartido en celas vai enteiro ao rexistro, co seu DNI.
+- Probas: `test_taboas_xiradas.py` (27) e `test_taboas_saida.py` (5: o documento entregado en .docx, .odt, .xlsx, .csv e .pdf, a revisión,
+  o .zip e a reversión). Batería completa no Mac: 1.573, todas ben (1 omitida, a de sempre).
+- Límites: táboas dun PDF sen liñas, escaneos e táboas xiradas dentro dun .txt/.md con máis texto seguen dependendo do NER.
+- Pendente, co si do usuario: versión (proposta: 1.2.4), novidades, proba en Windows, subir, etiqueta e Store. Probar antes con documentos
+  reais, por se tapa de máis. Modelo: Opus · Esforzo: alto.

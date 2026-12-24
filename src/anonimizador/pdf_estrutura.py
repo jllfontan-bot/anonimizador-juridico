@@ -1160,6 +1160,7 @@ def _celas_en_offsets_globais(paxinas: list) -> list:
         for cela in paxina.celas:
             celas.append(taboas_pdf.CelaDatoPersoal(
                 cela.tipo, [(inicio_paxina + a, inicio_paxina + b) for a, b in cela.pezas], cela.fila,
+                cela.nome_completo,
             ))
     return celas
 

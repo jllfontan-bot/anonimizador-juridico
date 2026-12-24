@@ -251,6 +251,25 @@ def _unir_abreviatura_entre_parenteses(grupos: list, persoas: list, texto: str) 
             grupo_de[id(m)] = destino
 
 
+def _dnis_das_xiradas(persoas: list, dnis: list) -> tuple[dict, set]:
+    """(id(mención) -> DNI, ids dos DNI usados) das táboas xiradas
+    (`Entidade.nome_completo`): os da mesma `fila`, se alí hai unha soa persoa
+    e un só DNI."""
+    nomes: dict = {}
+    for p in persoas:
+        if p.nome_completo is not None:
+            nomes.setdefault(p.fila, set()).add(p.nome_completo)
+    dnis_da_fila: dict = {}
+    for d in dnis:
+        if d.fila in nomes:
+            dnis_da_fila.setdefault(d.fila, []).append(d)
+    parellas = {
+        id(p): dnis_da_fila[p.fila][0].texto for p in persoas
+        if p.nome_completo is not None and len(nomes[p.fila]) == 1
+        and len({d.texto for d in dnis_da_fila.get(p.fila, ())}) == 1}
+    return parellas, {id(d) for lista in dnis_da_fila.values() for d in lista}
+
+
 def agrupar(entidades: list, texto: str) -> list:
     """Agrupa as mencions de persoa dun documento en grupos (posibles persoas).
 
@@ -267,6 +286,11 @@ def agrupar(entidades: list, texto: str) -> list:
     dni_por_mencion_id, dnis_usados_respectivamente = _parellas_por_respectivamente(persoas, dnis, texto)
     persoas_restantes = [p for p in persoas if id(p) not in dni_por_mencion_id]
     dnis_restantes = [d for d in dnis if id(d) not in dnis_usados_respectivamente]
+    # Táboas xiradas: o DNI é o da mesma persoa (`fila`), nunca o máis preto.
+    xiradas, dnis_xirados = _dnis_das_xiradas(persoas, dnis)
+    dni_por_mencion_id.update(xiradas)
+    persoas_restantes = [p for p in persoas_restantes if p.nome_completo is None]
+    dnis_restantes = [d for d in dnis_restantes if id(d) not in dnis_xirados]
     dni_por_mencion_id.update(_asociar_dnis(persoas_restantes, dnis_restantes, texto))
     dni_por_mencion = {id(m): dni_por_mencion_id.get(id(m)) for m in persoas}
     contexto_por_mencion = {id(m): _buscar_contexto(texto, m.fin) for m in persoas}
@@ -275,11 +299,12 @@ def agrupar(entidades: list, texto: str) -> list:
     pendentes_apelido = []
 
     for mencion in persoas:
-        if len(mencion.texto.split()) < 2:
+        nome = mencion.nome_completo or mencion.texto
+        if len(nome.split()) < 2:
             pendentes_apelido.append(mencion)
             continue
 
-        chave = normalizar(mencion.texto)
+        chave = normalizar(nome)
         dni_m = dni_por_mencion[id(mencion)]
         candidato = None
 
@@ -301,7 +326,7 @@ def agrupar(entidades: list, texto: str) -> list:
             candidato.mencions.append(mencion)
         else:
             novo = Grupo(
-                representante=mencion.texto,
+                representante=nome,
                 dni=dni_m,
                 contexto=contexto_por_mencion[id(mencion)],
             )

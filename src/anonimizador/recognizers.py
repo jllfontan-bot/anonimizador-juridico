@@ -32,6 +32,10 @@ class Entidade:
     # documento de identidade: liga o documento co seu titular pola fila,
     # non pola distancia no texto.
     fila: int | None = None
+    # Só nas táboas xiradas (`taboas_pdf.celas_xiradas`): o nome enteiro da
+    # persoa da que esta cela é unha parte ("Nombre" e "Apellidos" van en
+    # filas distintas). É o que se compara e o que vai ao rexistro.
+    nome_completo: str | None = None
 
     @property
     def span(self):

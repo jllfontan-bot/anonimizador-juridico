@@ -1673,7 +1673,8 @@ def _quitar_anacos_sen_ine(entidade, texto: str) -> list:
     boas = [(a, b) for a, b in pezas if not _tramo_sen_ine(texto[a:b])]
     if len(boas) == len(pezas):
         return [entidade]
-    return [Entidade(a, b, texto[a:b], entidade.etiqueta, fila=entidade.fila, multilinea=entidade.multilinea)
+    return [Entidade(a, b, texto[a:b], entidade.etiqueta, fila=entidade.fila, multilinea=entidade.multilinea,
+                     nome_completo=entidade.nome_completo)
             for a, b in boas]
 
 
@@ -2712,7 +2713,8 @@ def _quitar_organismos(entidade, texto: str) -> list:
         fin = profesion.start() if profesion else entidade.fin
         resto = texto[cargo.end():fin]
         if not _e_organismo(resto) and not any(_peza_non_persoa(m.group().strip(), "") for m in re.finditer(r"[^,;]+", resto)):
-            return [Entidade(cargo.end(), fin, resto, entidade.etiqueta, cela=entidade.cela, fila=entidade.fila)]
+            return [Entidade(cargo.end(), fin, resto, entidade.etiqueta, cela=entidade.cela, fila=entidade.fila,
+                             nome_completo=entidade.nome_completo)]
     if entidade.etiqueta != "PERSOA" or not (
             _e_organismo(entidade.texto)
             or ("," in entidade.texto and any(
@@ -2741,7 +2743,8 @@ def _quitar_organismos(entidade, texto: str) -> list:
             ini = cargo.end()
         if fin <= ini or _e_organismo(texto[ini:fin]) or _peza_non_persoa(texto[ini:fin], texto[fin:fin + 4]):
             continue
-        pezas.append(Entidade(ini, fin, texto[ini:fin], entidade.etiqueta, cela=entidade.cela, fila=entidade.fila))
+        pezas.append(Entidade(ini, fin, texto[ini:fin], entidade.etiqueta, cela=entidade.cela, fila=entidade.fila,
+                              nome_completo=entidade.nome_completo))
     return pezas
 
 
@@ -2987,6 +2990,8 @@ def _xuntar_anacos_da_mesma_persoa(entidades: list, texto: str, suavizado: str) 
     for a, b in zip(persoas, persoas[1:]):
         if a not in entidades or b not in entidades:
             continue
+        if a.nome_completo or b.nome_completo:
+            continue  # táboa xirada: a cela do lado é doutra persoa
         medio = texto[a.fin:b.inicio]
         dels = (re.fullmatch(r"[ \t]+(?:dels|de les)[ \t]+", medio) and len(a.texto.split()) == 1
                 and nomes_ine.normalizar(a.texto) in nomes)
@@ -2997,7 +3002,7 @@ def _xuntar_anacos_da_mesma_persoa(entidades: list, texto: str, suavizado: str) 
             a.fin, a.texto, a.multilinea = b.fin, texto[a.inicio:b.fin], True
     ocupados = sorted((e.inicio, e.fin) for e in entidades)
     apelidos = nomes_ine.apelidos()
-    for a in [e for e in entidades if e.etiqueta == "PERSOA"]:
+    for a in [e for e in entidades if e.etiqueta == "PERSOA" and not e.nome_completo]:
         # Conector ao final da liña e apelido na seguinte ("Manuel Gallego del\nAldana",
         # BOE-B-2025-14097): "del Aldana" quedaba á vista.
         c = _CONECTOR_E_APELIDO_LIÑA_SEGUINTE_RE.match(suavizado, a.fin)
@@ -3206,6 +3211,7 @@ def _entidades_de_celas(texto: str, celas: list, ocupado: list, directas: list) 
     soa entidade se no texto só as separan espazos."""
     atopadas = []
     persoas_por_fila = {}
+    nome_da_fila = {cela.fila: cela.nome_completo for cela in celas if cela.nome_completo}  # táboas xiradas
     for cela in celas:
         for peza_inicio, peza_fin in cela.pezas:
             if cela.tipo == "CABECEIRA":
@@ -3220,7 +3226,10 @@ def _entidades_de_celas(texto: str, celas: list, ocupado: list, directas: list) 
                                                  cela=True, fila=cela.fila))
                 continue
             if cela.tipo == "MIXTA":
-                atopadas.extend(_titulares_da_cela_mixta(texto, peza_inicio, peza_fin, ocupado, cela.fila))
+                titulares = _titulares_da_cela_mixta(texto, peza_inicio, peza_fin, ocupado, cela.fila)
+                for e in titulares if cela.nome_completo else ():
+                    e.nome_completo = e.texto  # pode haber varios nunha cela
+                atopadas.extend(titulares)
                 continue
             for tramo_inicio, tramo_fin in _tramos_libres(peza_inicio, peza_fin, ocupado):
                 inicio, fin = _recortar_bordos_cela(texto, tramo_inicio, tramo_fin)
@@ -3235,7 +3244,8 @@ def _entidades_de_celas(texto: str, celas: list, ocupado: list, directas: list) 
             else:
                 unidos.append([inicio, fin])
         for inicio, fin in unidos:
-            atopadas.append(Entidade(inicio, fin, texto[inicio:fin], "PERSOA", multilinea=True, cela=True, fila=fila))
+            atopadas.append(Entidade(inicio, fin, texto[inicio:fin], "PERSOA", multilinea=True, cela=True, fila=fila,
+                                     nome_completo=nome_da_fila.get(fila)))
     for entidade in atopadas:
         for i in range(entidade.inicio, entidade.fin):
             ocupado[i] = True

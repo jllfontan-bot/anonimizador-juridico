@@ -16,7 +16,7 @@ from docx.text.paragraph import Paragraph
 from odf import teletype
 from odf.element import Element as ElementoOdt
 from odf.element import Text as TextoOdt
-from odf.namespaces import DRAWNS, TEXTNS
+from odf.namespaces import DRAWNS, TABLENS, TEXTNS
 from odf.office import Annotation as AnotacionOdt
 from odf.opendocument import load as cargar_odt
 from odf.text import H as TituloOdt
@@ -25,7 +25,7 @@ from odf.text import P as ParagrafoOdt
 from odf.text import S as EspazosOdt
 from odf.text import Tab as TabuladorOdt
 
-from . import follas_anonimizadas, imaxes
+from . import follas_anonimizadas, imaxes, taboas_pdf
 from .pdf_estrutura import cargar_pdf_estruturado
 
 # Qnames ODF reutilizados en varios sitios (percorrido de parágrafos e
@@ -469,6 +469,76 @@ def _texto_paragrafo_odt(paragrafo) -> str:
 EXTENSIONS_SOPORTADAS = (".pdf", ".docx", ".odt", ".txt", ".md", *imaxes.FORMATOS)
 
 
+def _cela_docx(paragrafo) -> tuple | None:
+    """(táboa, fila, columna) do parágrafo, ou None se non está nunha táboa."""
+    cela = next(paragrafo._p.iterancestors(qn("w:tc")), None)
+    if cela is None:
+        return None
+    fila = next(cela.iterancestors(qn("w:tr")))
+    columna = 0
+    for anterior in cela.itersiblings(qn("w:tc"), preceding=True):  # unha cela combinada ocupa varias columnas
+        ancho = anterior.find(f"{qn('w:tcPr')}/{qn('w:gridSpan')}")
+        columna += int(ancho.get(qn("w:val"))) if ancho is not None else 1
+    return next(fila.iterancestors(qn("w:tbl"))), fila, columna
+
+
+def _cela_odt(paragrafo) -> tuple | None:
+    def subir(no, *nomes):
+        while no is not None and getattr(no, "qname", None) not in [(TABLENS, n) for n in nomes]:
+            no = no.parentNode
+        return no
+
+    cela = subir(paragrafo, "table-cell")
+    fila = subir(cela, "table-row")
+    if fila is None:
+        return None
+    columna = 0
+    for irma in fila.childNodes:
+        if irma is cela:
+            break
+        if getattr(irma, "qname", None) in ((TABLENS, "table-cell"), (TABLENS, "covered-table-cell")):
+            columna += int(irma.getAttrNS(TABLENS, "number-columns-repeated") or 1)
+    return subir(fila, "table"), fila, columna
+
+
+def _celas_de_taboas(texto: str, paragrafos: list, textos: list, cela_de) -> dict:
+    """`celas_datos_persoais` das táboas dun .docx/.odt: as xiradas ("Nombre |
+    Manuel | Lucía", `taboas_pdf.celas_xiradas`) e, no resto das filas, as
+    normais (`celas_por_filas`). {} se non hai ningunha con datos de persoas, e
+    o documento trátase coma sempre."""
+    taboas: dict = {}  # id da táboa -> {id da fila: {columna: [(inicio, fin)] de cada liña}}
+    vivos = []  # que non se reutilicen os `id` mentres se percorre (lxml crea os proxies ao voo)
+    inicio = 0
+    for paragrafo, t in zip(paragrafos, textos):
+        onde = cela_de(paragrafo)
+        if onde is not None:
+            vivos.append(onde)
+            taboa, fila, columna = onde
+            liñas = taboas.setdefault(id(taboa), {}).setdefault(id(fila), {}).setdefault(columna, [])
+            a = inicio
+            for liña in t.split("\n"):  # tamén os saltos de liña dentro do parágrafo
+                if liña.strip():
+                    liñas.append((a, a + len(liña)))
+                a += len(liña) + 1
+        inicio += len(t) + 1
+    celas = []
+    for numero, filas in enumerate(taboas.values(), 1):
+        filas = list(filas.values())
+        valores = [(i, {c: "\n".join(texto[a:b] for a, b in liñas) for c, liñas in fila.items()})
+                   for i, fila in enumerate(filas)]
+        xiradas, ocupadas = taboas_pdf.celas_xiradas(valores)
+        normais = taboas_pdf.celas_por_filas([(i, fila) for i, fila in valores if i not in ocupadas])
+        for base, atopadas in ((0, xiradas), (5 * 10**7, normais)):
+            for x in atopadas:
+                pezas = filas[x.fila][x.columna]
+                celas.append(taboas_pdf.CelaDatoPersoal(
+                    x.tipo, pezas if x.liña is None else [pezas[x.liña]], numero * 10**8 + base + x.persoa,
+                    x.nome_completo))
+    if not celas:
+        return {}
+    return {"celas_datos_persoais": celas + taboas_pdf.celas_de_texto_delimitado(texto)}
+
+
 def cargar_documento_estruturado(ruta: str):
     """Para `.docx`/`.odt` devolve (texto_plano, contexto), onde `contexto`
     garda o necesario para escribir de volta conservando o formato
@@ -495,6 +565,7 @@ def cargar_documento_estruturado(ruta: str):
             "tipo": "docx", "documento": documento,
             "paragrafos": paragrafos, "textos_orixinais": textos_orixinais,
             "non_anonimizado": _contido_non_anonimizado_docx(documento),
+            **_celas_de_taboas(texto, paragrafos, textos_orixinais, _cela_docx),
         }
 
     if sufixo == ".odt":
@@ -509,6 +580,7 @@ def cargar_documento_estruturado(ruta: str):
             "tipo": "odt", "documento": documento,
             "paragrafos": paragrafos, "textos_orixinais": textos_orixinais,
             "non_anonimizado": {"obxecto": obxectos} if obxectos else {},
+            **_celas_de_taboas(texto, paragrafos, textos_orixinais, _cela_odt),
         }
 
     if sufixo == ".pdf":
