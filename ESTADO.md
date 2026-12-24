@@ -548,7 +548,7 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
   aprobar. Novidades es-ES e gl-ES iguais ás do repo; prezo, propiedades, idades e opcións sen cambios.
 - **Publicada na Microsoft Store o 23/12/2026** (Partner Center: envío 9 en vivo, visto ás 20:31). Os datos de peches tardan uns días.
 - Etiqueta `msix-v1.2.3` posta en `42b0982` o 23/12, co si do usuario; a montaxe que lanzou non se sobe á Store.
-- **Seguinte (24/12): release 1.2.3 en Joinup.** O usuario xa deu o si á publicación con esta nota (23/12); falta que entre el en EU Login.
+- [x] **Release 1.2.3 publicada en Joinup o 24/12/2026** (…/solution/anonimizador-juridico/release/123, comprobada sen sesión: «Latest release»). **Seguinte: cara ao 07/01/2027, comparar en Partner Center os peches da 1.2.3 e da 1.2.2.** Nota publicada:
   Alta en `https://interoperable-europe.ec.europa.eu/collection/it-ai-justice-toolbox/solution/anonimizador-juridico/release/add`;
   nome sen a versión, «Authored on» 23/12/2026, sen tocar a ficha da solución. Nota:
 
