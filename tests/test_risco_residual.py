@@ -27,9 +27,9 @@ def _por_tipo_e_confianza(texto, tipo, confianza):
 
 class TestNomeEnOrdeInvertida(unittest.TestCase):
     def test_detecta_apelidos_nome_sen_redactar(self):
-        texto = "PERSOA_000001 A0590 CRESPO GONZALEZ, ROSA ID_000001 01 9,2470"
+        texto = "PERSOA_000001 A0590 CARREIRA SOUTO, ROSA ID_000001 01 9,2470"
         atopados = _por_tipo_e_confianza(texto, "nome_en_orde_invertida", "alta")
-        self.assertTrue(any("CRESPO GONZALEZ, ROSA" in a for a in atopados))
+        self.assertTrue(any("CARREIRA SOUTO, ROSA" in a for a in atopados))
 
     def test_texto_totalmente_anonimizado_non_marca_nada(self):
         """Caso base: se todo quedou ben redactado (códigos PERSOA_/ID_),
@@ -51,9 +51,9 @@ class TestNomeEnOrdeInvertida(unittest.TestCase):
         """O propio documento BOE que motivou isto ten os nomes en
         MAIÚSCULAS -- o escaneo suaviza antes de buscar, igual ca a
         detección normal."""
-        texto = "3531490757 A0590 SOTO PRESAS, MARIA AMALIA 35314907 01 9,0362"
+        texto = "3000000757 A0590 LAGOA PRADO, MARIA AMALIA 30000007 01 9,0362"
         atopados = _por_tipo_e_confianza(texto, "nome_en_orde_invertida", "alta")
-        self.assertTrue(any("SOTO PRESAS, MARIA AMALIA" in a for a in atopados))
+        self.assertTrue(any("LAGOA PRADO, MARIA AMALIA" in a for a in atopados))
 
     def test_non_confunde_titulo_de_seccion_a_inicio_de_frase(self):
         """Mesmo bug ca en `ner._detectar_persoas_apelidos_nome_inverso`

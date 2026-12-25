@@ -62,7 +62,7 @@ class TestNomeDePiaParcial(unittest.TestCase):
                 ["Luisa", "D/D.ª: M "],
             "Vocal tercero/a D/D.ª: Clara M Prado Losada, Catedrático/a de Universidad de la\nUniversidad.":
                 ["Clara", " M PERSOA"],
-            "representada en este acto por don Kamal M.R.F. Amin Kamal, con DNI\n*****26***, mayor de edad.":
+            "representada en este acto por don Kamal M.R.F. Amin Kamal, con DNI\n*****71***, mayor de edad.":
                 ["M.R.F."],
             "Vocal segundo/a D/D.ª: M Carmen Prado Losada, Catedrático/a de Universidad\nde la Universidad.":
                 ["D/D.ª: M ", "Carmen"],

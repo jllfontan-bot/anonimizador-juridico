@@ -199,10 +199,10 @@ class TestCargoDianteDeApelidosNome(unittest.TestCase):
     def test_nomes_estranxeiros_na_comision(self):
         # Xa fallaba na versión do 4/10: o que non está nas táboas do INE quedaba á vista.
         saida, substitucions = _anonimizar(
-            "Universidade de Santiago de Compostela\n2ª Vogal Gillanderby, Carol Jean\nProfesora titular de "
-            "universidade Universidade de Vigo\n3º Vogal Maalemson Nasrullo, Nadeen\nProfesor/a axudante doutor/a\n"
-            "3º Vogal Takkoucho Souilamo, El Bahi\nProfesor/a titular de universidade Universidade da Coruña\n")
-        for anaco in ("Gillanderby", "Carol", "Mallahson", "Nadeen", "Takkoucho", "Bahi"):
+            "Universidade de Santiago de Compostela\n2ª Vogal Fennimorby, Linda Ruth\nProfesora titular de "
+            "universidade Universidade de Vigo\n3º Vogal Darrubson Khaloufo, Samirun\nProfesor/a axudante doutor/a\n"
+            "3º Vogal Belkacemo Tahrirano, El Nuri\nProfesor/a titular de universidade Universidade da Coruña\n")
+        for anaco in ("Fennimorby", "Linda", "Darrubson", "Samirun", "Belkacemo", "Nuri"):
             self.assertNotIn(anaco, saida, substitucions)
 
     def test_a_profesion_da_liña_seguinte_queda_a_vista(self):
@@ -228,10 +228,10 @@ class TestCargoDianteDeApelidosNome(unittest.TestCase):
         self.assertNotIn("Figueroa", saida, substitucions)
 
     def test_conector_partido_e_dous_apelidos_na_seguinte(self):
-        # BOE-A-2025-6823 (lote 5 sen ver): "Lydia del\nCampo Serrano": "Serrano" quedaba á vista.
+        # BOE-A-2025-6823 (lote 5 sen ver): "Ana del\nCampo Merino": "Merino" quedaba á vista.
         saida, substitucions = _anonimizar(
-            "Madrid, 2 de abril de 2025. –La Secretaria de Estado de Comunicación, Ana del\nCampo Serrano.\nBOLETÍN")
-        self.assertNotIn("Serrano", saida, substitucions)
+            "Madrid, 2 de abril de 2025. –La Secretaria de Estado de Comunicación, Ana del\nCampo Merino.\nBOLETÍN")
+        self.assertNotIn("Merino", saida, substitucions)
         self.assertNotIn("Campo", saida, substitucions)
         saida, substitucions = _anonimizar("Lo firma Manuel Figueroa del\nAldana Presidente del Consejo.")
         self.assertNotIn("Aldana", saida, substitucions)

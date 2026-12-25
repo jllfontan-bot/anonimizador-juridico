@@ -394,7 +394,7 @@ def _partes_por_espazos_tipograficos(texto: str, rect: tuple, rotacion: int, car
     return resultado
 
 
-# Sinatura do BOE (corpus web lote 2, 30/09/2026): "...Serrano Martínez.–El
+# Sinatura do BOE (corpus web lote 2, 30/09/2026): "...Ledesma Cabrero.–El
 # Secretario Primero..." chega coma UNHA palabra "Martínez.–El", e tapar o
 # apelido levaba consigo ".–El". Pártese tras o punto que precede á raia.
 _PUNTO_ANTES_DE_RAIA_RE = re.compile("\\.(?=[\u2013\u2014])")

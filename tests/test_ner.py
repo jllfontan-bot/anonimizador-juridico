@@ -1078,10 +1078,10 @@ class TestLecturaHumanaMostraPdf(unittest.TestCase):
         self.assertEqual(self._persoas("LUGO OURENSE\nSANTIAGO\n"), [])
 
     def test_apelido_composto_con_minuscula_tras_o_guion(self):
-        """Fuga real (BOE): "doña Marta Vall-llossera Ferran" deixaba
-        "-llossera Ferran" á vista. Nomes inventados."""
+        """Fuga real (BOE): "doña Marta Mas-llorens Ferrer" deixaba
+        "-llorens Ferrer" á vista. Nomes inventados."""
         for texto, resto in (
-            ("Y de otra parte, doña Uxía Vall-llossera Ferran, Presidenta del Consejo.", ("llossera", "Ferran")),
+            ("Y de otra parte, doña Uxía Mas-llorens Ferrer, Presidenta del Consejo.", ("llorens", "Ferrer")),
             ("Comparece Jordi Puig-serra Vidal ante el juzgado.", ("serra", "Vidal")),
             ("Firma don Pere Ribas-i-Soler en Barcelona.", ("Ribas", "Soler")),
         ):
@@ -1204,7 +1204,7 @@ class TestNomePartidoEnDousCodigos(unittest.TestCase):
 
     def test_mesma_persoa_un_so_codigo(self):
         for texto in (
-            "PO/2025/0070\n***030***\nSobrado Deza,Tamara\n3.380,52 €\n",
+            "PO/2025/0070\n***814***\nVilariño Conde,Noelia\n3.380,52 €\n",
             "del Registrador número 5, don Manuel Galán-\nSiles Calabuig, por la que se suspende. "
             "Luego don Manuel Galán-Siles Calabuig calificó.",
             "autorizada en Barcelona por el notario don Eduardo\nBaltasar Blanco el 22 de julio de 2025.",
@@ -1232,11 +1232,11 @@ class TestNomePartidoEnDousCodigos(unittest.TestCase):
 class TestSinaturaEIniciaisLote2(unittest.TestCase):
     def test_cargo_sen_nome_na_sinatura_do_boe_non_se_tapa(self):
         anon, _ = _anonimizar(
-            "Palacio del Congreso, 28 de abril de 2026.–El Presidente de la\nComisión, Juan Francisco "
-            "Serrano Martínez.–El Secretario Primero de la Comisión,\nSalvador de Foronda Vaquero.\n"
+            "Palacio del Congreso, 28 de abril de 2026.–El Presidente de la\nComisión, Luis Ernesto "
+            "Ledesma Cabrero.–El Secretario Primero de la Comisión,\nAnselmo de Loriga Tejero.\n"
         )
         self.assertIn("El Secretario Primero de la Comisión,", anon)
-        self.assertNotIn("Foronda", anon)
+        self.assertNotIn("Loriga", anon)
 
     def test_m_a_abreviado_un_so_codigo(self):
         anon, _ = _anonimizar("117\n***2716**\nABRISKETA CARBALLO, M.ª CARMEN.\nGESTIÓN P.A.\n")
@@ -1277,7 +1277,7 @@ class TestLecturaClaudeLote2(unittest.TestCase):
     def test_cif_dunha_entidade_non_e_dni(self):
         anon, _ = _anonimizar("constituida ante el Notario don José Luis Casado Romano, con CIF G-80743503 y en su nombre.")
         self.assertIn("G-80743503", anon)
-        self.assertNotIn("Crespo", anon)
+        self.assertNotIn("Casado", anon)
 
 
 class TestLiñaElectricaNonEPersoa(unittest.TestCase):
@@ -1427,7 +1427,7 @@ class TestGuionNonSeparable(unittest.TestCase):
         self.assertEqual(_persoas(t), ["Xiana Ferrín‑Ulla Bacarizo"])
         with tempfile.TemporaryDirectory() as d:
             anon, _ = anonimizar_texto(t, RexistroCorrespondencias(d))
-        self.assertNotIn("Albor", anon)
+        self.assertNotIn("Ulla", anon)
         self.assertNotIn("Bacarizo", anon)
 
     def test_mesma_persoa_con_guion_u2011_e_ascii(self):
@@ -1437,7 +1437,7 @@ class TestGuionNonSeparable(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             anon, _ = anonimizar_texto(t, RexistroCorrespondencias(d))
         self.assertEqual(len(set(re.findall(r"PERSOA_\d+", anon))), 1, anon)
-        self.assertNotIn("Albor", anon)
+        self.assertNotIn("Ulla", anon)
 
     def test_nome_de_pia_ao_final_da_liña_no_sumario(self):
         """Sumario do mesmo anuncio: "a Xiana\\nFerrín-Ulla Bacarizo", co
@@ -1448,7 +1448,7 @@ class TestGuionNonSeparable(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             anon, _ = anonimizar_texto(t, RexistroCorrespondencias(d))
         self.assertNotIn("Xiana", anon)
-        self.assertNotIn("Albor", anon)
+        self.assertNotIn("Ulla", anon)
         self.assertEqual(len(set(re.findall(r"PERSOA_\d+", anon))), 1, anon)
 
 
@@ -1673,15 +1673,15 @@ class TestNomeCompletoDentroDunhaEntidadeMalCortada(unittest.TestCase):
 
     def test_nome_mais_longo_non_se_recorta(self):
         """BOE-A-2026-4392 (auditoría final do lote 3), REGRESIÓN atopada e
-        arranxada antes de subir: "José Antonio Benedicto" (corrección de erros)
-        recortaba "José Antonio Bermudo Iribeñ" e deixaba "Iribeñ" á vista."""
-        t = ("Donde dice:\n«Don José Antonio Benedicto, del Cuerpo Superior de Administradores Civiles del\n"
-             "Estado.»\nDebe decir:\n«Don José Antonio Bermudo Iribeñ, del Cuerpo Superior de Administradores "
+        arranxada antes de subir: "José Antonio Montesinos" (corrección de erros)
+        recortaba "José Antonio Montero Iribeñ" e deixaba "Iribeñ" á vista."""
+        t = ("Donde dice:\n«Don José Antonio Montesinos, del Cuerpo Superior de Administradores Civiles del\n"
+             "Estado.»\nDebe decir:\n«Don José Antonio Montero Iribeñ, del Cuerpo Superior de Administradores "
              "Civiles del Estado.»")
         with tempfile.TemporaryDirectory() as d:
             anon, _ = anonimizar_texto(t, RexistroCorrespondencias(d))
         self.assertNotIn("Iribeñ", anon)
-        self.assertNotIn("Benedicto", anon)
+        self.assertNotIn("Montesinos", anon)
 
     def test_resto_en_minuscula_non_queda_coma_persoa(self):
         """AnuncioG2022: "á valedora do Pobo, María Xosé Pardavila Galán"."""
@@ -1696,19 +1696,19 @@ class TestNomeCompletoDentroDunhaEntidadeMalCortada(unittest.TestCase):
 
 class TestListaxeDeProfesoradoTrasUniversidad(unittest.TestCase):
     """BOE-A-2026-7914 (control da lectura de Claude, lote 3, 03/10/2026), FUGA
-    xa existente en main: "...Titulares de Universidad\\nAlcaraz Iborra, Manuel."
+    xa existente en main: "...Titulares de Universidad\\nQuesada Montalvo, Manuel."
     tomábase polo nome da universidade (regra "Universidad\\nCarlos III") e
-    "Biedermann, Anna Maria." perdía o apelido (apelido único a inicio de frase)."""
+    "Lindemann, Anna Maria." perdía o apelido (apelido único a inicio de frase)."""
 
     def test_toda_a_listaxe_tapada(self):
-        t = ("ANEXO\nPersonal del cuerpo de Profesores/as Titulares de Universidad\nAlcaraz Iborra, Manuel.\n"
-             "DNI: ****5919*.\nÁrea de conocimiento: Psicología Evolutiva y de la Educación.\n"
-             "Departamento: Psicología y Sociología.\nAsín Izquierdo, Laura.\nDNI: ****3264*.\n"
-             "Área de conocimiento: Didáctica.\nBiedermann, Anna Maria.\nNIE: ****3376*.\n"
+        t = ("ANEXO\nPersonal del cuerpo de Profesores/as Titulares de Universidad\nQuesada Montalvo, Manuel.\n"
+             "DNI: ****4082*.\nÁrea de conocimiento: Psicología Evolutiva y de la Educación.\n"
+             "Departamento: Psicología y Sociología.\nCid Matamoros, Elvira.\nDNI: ****7150*.\n"
+             "Área de conocimiento: Didáctica.\nLindemann, Anna Maria.\nNIE: ****6093*.\n"
              "Área de conocimiento: Expresión Gráfica en la Ingeniería.\n")
         with tempfile.TemporaryDirectory() as d:
             anon, _ = anonimizar_texto(t, RexistroCorrespondencias(d))
-        for nome in ("Alcaraz", "Iborra", "Manuel", "Asín", "Laura", "Biedermann", "Anna"):
+        for nome in ("Quesada", "Montalvo", "Manuel", "Matamoros", "Elvira", "Lindemann", "Anna"):
             self.assertNotIn(nome, anon)
         self.assertEqual(len(set(re.findall(r"PERSOA_\d+", anon))), 3, anon)
 
@@ -1806,18 +1806,18 @@ class TestFugasLote4(unittest.TestCase):
         self.assertNotIn("Dempsey", anon)
 
     def test_conxuncion_catala_nos_apelidos(self):
-        """BOE-A-2025-14523: "El Alcalde, Josep Maria Vallès i Navarro."."""
-        anon = self._anon("Sant Cugat del Vallès, 3 de julio de 2025. –El Alcalde, Josep Maria Vallès i Navarro.\n")
-        self.assertNotIn("Navarro", anon)
+        """BOE-A-2025-14523: "El Alcalde, Josep Maria Ferrés i Colomer."."""
+        anon = self._anon("Sant Cugat del Vallès, 3 de julio de 2025. –El Alcalde, Josep Maria Ferrés i Colomer.\n")
+        self.assertNotIn("Colomer", anon)
         self.assertIn("Sant Cugat del Vallès", anon)
 
     def test_primeiro_nome_de_pia_nunha_taboa(self):
-        """BOE-B-2025-40131: "Florencio Julio Latorre García Calle Lepanto, nº 6",
-        "Mª Mercedes Guillamón Duch Calle Irún, 7"."""
-        t = ("Labor regadío 25 de noviembre 09:00\n7\n32\n529\nFlorencio Julio Latorre García Calle Lepanto, nº 6\n46300\nUtiel\n"
-             "Labor regadío 24 de noviembre 12:30\n6\n32\n528\nMª Mercedes Guillamón Duch Calle Irún, 7, planta 4ª, puerta CD 28008\nMadrid\n")
+        """BOE-B-2025-40131: "Hipólito Julio Cardona García Calle Lepanto, nº 9",
+        "Mª Mercedes Folgado Ruiz Calle Irún, 3"."""
+        t = ("Labor regadío 25 de noviembre 09:00\n7\n32\n529\nHipólito Julio Cardona García Calle Lepanto, nº 9\n46300\nUtiel\n"
+             "Labor regadío 24 de noviembre 12:30\n6\n32\n528\nMª Mercedes Folgado Ruiz Calle Irún, 3, planta 4ª, puerta CD 28008\nMadrid\n")
         anon = self._anon(t)
-        self.assertNotIn("Florencio", anon)
+        self.assertNotIn("Hipólito", anon)
         self.assertNotIn("Mª", anon)
 
     def test_apelido_que_e_un_mes(self):
@@ -1835,7 +1835,7 @@ class TestFugasLote4(unittest.TestCase):
              "1. Na renuncia, por petición propia, de Eloy Sáez Herrero, Marisol Anta Cerdeira\n"
              "e Luis Ablanedo Galán.\n2. Na proposta de nomeamento, en substitución das persoas anteriores, de:\n")
         anon = self._anon(t)
-        for nome in ("Eloy", "Sánchez", "Marisol", "Cerdeira", "Ablanedo"):
+        for nome in ("Eloy", "Sáez", "Marisol", "Cerdeira", "Ablanedo"):
             self.assertNotIn(nome, anon)
 
     def test_primeira_persoa_dunha_enumeracion_noutra_aparicion(self):
@@ -1846,7 +1846,7 @@ class TestFugasLote4(unittest.TestCase):
              "e Luis Ablanedo Galán.\nRESOLVO:\nO cesamento de Eloy Sáez Herrero, Marisol Anta Cerdeira e Luis "
              "Ablanedo García como membros do comité.\n")
         anon = self._anon(t)
-        for nome in ("Eloy", "Sánchez", "Marisol", "Ablanedo"):
+        for nome in ("Eloy", "Sáez", "Marisol", "Ablanedo"):
             self.assertNotIn(nome, anon)
 
 

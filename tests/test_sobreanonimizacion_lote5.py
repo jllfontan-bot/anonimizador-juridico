@@ -98,14 +98,14 @@ class TestNomesDeProxectoEEspecies(unittest.TestCase):
 
 class TestApelidoJuzgado(unittest.TestCase):
     def test_juzgado_prieto_carlos_tapase_enteiro(self):
-        texto = ("Apellidos y nombre\n**2726** RODRÍGUEZ RODRÍGUEZ, EMILIA.\n**4983** JUZGADO PRIETO, CARLOS.\n"
-                 "**9303** NARRILLOS RUEDA, RAQUEL ARÁNZAZU.\n**5101** DURÁN GALÁN, PALOMA.")
-        self.assertIn("JUZGADO PRIETO, CARLOS", _persoas(texto))
+        texto = ("Apellidos y nombre\n**6148** GÓMEZ GÓMEZ, EMILIA.\n**7305** JUZGADO LORENZO, MARTIN.\n"
+                 "**8016** NARRILLOS RUEDA, RAQUEL ARÁNZAZU.\n**3927** DURÁN GALÁN, PALOMA.")
+        self.assertIn("JUZGADO LORENZO, MARTIN", _persoas(texto))
 
     def test_carlos_juzgado_prieto_nome_apelidos(self):
-        texto = ("Relación de aprobados\n**4983** CARLOS JUZGADO PRIETO\n**9303** RAQUEL NARRILLOS RUEDA\n"
-                 "**5101** PALOMA DURÁN GALÁN\n**2726** EMILIA RAMÍREZ ROMERO")
-        self.assertIn("CARLOS JUZGADO PRIETO", _persoas(texto))
+        texto = ("Relación de aprobados\n**7305** MARTIN JUZGADO LORENZO\n**8016** RAQUEL NARRILLOS RUEDA\n"
+                 "**3927** PALOMA DURÁN GALÁN\n**6148** EMILIA RAMÍREZ ROMERO")
+        self.assertIn("MARTIN JUZGADO LORENZO", _persoas(texto))
 
     def test_organismo_en_maiusculas_segue_sen_taparse(self):
         texto = "Remítase ao JUZGADO PRIMERA INSTANCIA, MADRID para os efectos oportunos."

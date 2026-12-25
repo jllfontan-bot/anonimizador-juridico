@@ -140,8 +140,8 @@ _CONECTOR_NOME_RE = r"(?:de|del|do|dos|da|das|la|las|los|el|van|von)"
 # guion/apóstrofo cortaba o nome e o resto quedaba en claro (bug real:
 # "D. Xoán Pérez-Vázquez Souto" -> "D. PERSOA_000001-Vázquez Souto").
 # Tras o guion tamén en minúscula: apelidos compostos cataláns
-# ("Vall-llossera", "Puig-serra", "Ribas-i-Soler"); corpus web (30/09/2026):
-# "doña Marta Vall-llossera Ferran" deixaba "-llossera Ferran" á vista.
+# ("Mas-llorens", "Puig-serra", "Ribas-i-Soler"); corpus web (30/09/2026):
+# "doña Marta Mas-llorens Ferrer" deixaba "-llorens Ferrer" á vista.
 _PALABRA_CAPITALIZADA_RE = (
     r"(?:[A-ZÁÉÍÓÚÑÜ]['’])?[A-ZÁÉÍÓÚÑÜ][\wáéíóúñÁÉÍÓÚÑÜ]+"
     r"(?:-[\wáéíóúñÁÉÍÓÚÑÜ]+)*"
@@ -421,7 +421,7 @@ def _detectar_persoas_por_profesion(texto: str, texto_suavizado: str, ocupado: l
 # (BOE/DOG: nomeamentos, oposicións, rexistros...), onde cada fila amosa
 # "Apellidos y nombre" xusto así. Caso real, moi grave: nunha listaxe do
 # BOE con centos de persoas, spaCy detectaba SÓ UNHA das dúas metades de
-# cada nome -- ora os apelidos ("Crespo Gonzalez"), ora o nome de pía
+# cada nome -- ora os apelidos ("Carreira Souto"), ora o nome de pía
 # ("Maria Amalia"), practicamente ao chou -- deixando SEMPRE a outra
 # metade sen redactar, en texto plano, en TODAS as filas da táboa. Ao
 # non ser un patrón que un modelo de linguaxe xeral recoñeza de forma
@@ -434,8 +434,8 @@ def _detectar_persoas_por_profesion(texto: str, texto_suavizado: str, ocupado: l
 #
 # Palabra SÓ DE LETRAS (nunca díxitos): un apelido real nunca leva
 # números, a diferenza dun código administrativo coma "A0590" (o corpo
-# do NRP, ver `recognizers._NRP`) -- sen esta restrición, "A0590 Crespo
-# Gonzalez" fundíase enteiro coma se "A0590" fose un apelido máis.
+# do NRP, ver `recognizers._NRP`) -- sen esta restrición, "A0590 Carreira
+# Souto" fundíase enteiro coma se "A0590" fose un apelido máis.
 _PALABRA_NOME_PURO_RE = r"[A-ZÁÉÍÓÚÑÜ][a-zA-ZÁÉÍÓÚÑÜáéíóúñü'-]+"
 # ata 2 conectores SEGUIDOS antes da primeira palabra real (non só 1):
 # apelidos compostos coma "de la Fuente" ou "de los Santos" empezan por
@@ -489,7 +489,7 @@ _APELIDOS_NOME_INVERSO = re.compile(
 
 # Mesma listaxe "Apelidos, Nome", pero coa cela partida en DÚAS liñas
 # (táboas do BOE en PDF, caso real do corpus web 28/09/2026): o salto vai
-# despois da coma ("RODRIGUEZ LORENZO,\nGUILLERMO.") ou dentro dos apelidos
+# despois da coma ("VAZQUEZ MONTERO,\nRAMIRO.") ou dentro dos apelidos
 # tras un conector ("SALAS ROMERO DE LA\nRIVA, FEDERICO."). O patrón
 # dunha soa liña só collía o anaco da segunda liña (ou nada, se a primeira
 # era un só apelido: "OTERO,\nANTÍA.") e os apelidos quedaban á vista.
@@ -551,8 +551,8 @@ _INICIO_DE_FRASE_RE = re.compile(r"[.!?]\s+\Z")
 def _apelido_unico_a_inicio_de_frase(texto_suavizado: str, inicio: int, apelidos: str) -> bool:
     if " " in apelidos or "\t" in apelidos:
         return False
-    # Listaxe con documento na liña seguinte ("Biedermann, Anna Maria.\nNIE:
-    # ****3376*.", BOE-A-2026-7914): é unha persoa, non "Despois, ...".
+    # Listaxe con documento na liña seguinte ("Lindemann, Anna Maria.\nNIE:
+    # ****6093*.", BOE-A-2026-7914): é unha persoa, non "Despois, ...".
     if re.match(r"[^\n]*\n[ \t]*(?:DNI|NIE|NIF|Pasaporte)\b", texto_suavizado[inicio:], re.IGNORECASE):
         return False
     prefixo = texto_suavizado[:inicio]
@@ -614,7 +614,7 @@ def _persoa_tras_cargo_con_coma(texto: str, texto_suavizado: str, match) -> "Ent
 
 
 # Cargo dunha comisión diante de "Apelidos, Nome" ("Presidente Lamela Pedrón, Manuel", "1ª Vogal
-# Taboada Iglesias, María Jesús"): non é un apelido. Entraba no anaco e o recorte do cargo
+# Castro Lago, María Xosé"): non é un apelido. Entraba no anaco e o recorte do cargo
 # levábao enteiro: FUGA (o nome á vista enteiro ou só cos apelidos), lote 5 sen ver.
 _CARGO_DE_COMISION_DIANTE_RE = re.compile(
     r"(?:\d+[ºª]?\.?[ \t]+)?(?i:presidente|presidenta|secretari[oa]|vogal|vocal)"
@@ -671,14 +671,14 @@ def _detectar_persoas_apelidos_nome_inverso(texto: str, texto_suavizado: str, oc
     atopadas = []
     # Primeiro a cela partida en dúas liñas (ver
     # `_APELIDOS_NOME_INVERSO_DUAS_LINAS`): se correse despois, o patrón
-    # dunha soa liña xa tería ocupado o anaco da segunda ("Rubia, Federico")
+    # dunha soa liña xa tería ocupado o anaco da segunda ("Riva, Federico")
     # e os apelidos da primeira quedarían fóra.
     for match in _APELIDOS_NOME_INVERSO_DUAS_LINAS.finditer(texto_suavizado):
         inicio, fin = match.start("apelidos"), match.end("nome")
         inicio = _sen_cargo_de_comision(match, inicio)
         fin = _sen_profesion(match, fin)
-        # Tamén a cela nunha liña pero sen espazo tras a coma ("Sobrado
-        # Deza,Tamara", DOG, corpus web lote 2): o patrón dunha liña esixe
+        # Tamén a cela nunha liña pero sen espazo tras a coma ("Vilariño
+        # Conde,Noelia", DOG, corpus web lote 2): o patrón dunha liña esixe
         # espazo e partíaa en dous códigos.
         multilinea = "\n" in texto_suavizado[inicio:fin]
         if not (multilinea or re.search(r",[^\W\d_]", texto_suavizado[inicio:fin])) or any(ocupado[inicio:fin]):
@@ -1596,7 +1596,7 @@ _TRATAMENTO_ANTES_RE = None
 
 
 def _tras_cargo_de_comision(entidade, texto: str) -> bool:
-    """"3º Vogal Maalem Nasrullah, Nadeen": a persoa vai xusto despois dun cargo de
+    """"3º Vogal Darrub Khaloufah, Samirun": a persoa vai xusto despois dun cargo de
     comisión ao principio da liña e ten forma "Apelidos, Nome". A estrutura abonda: os
     nomes estranxeiros (fóra das táboas do INE) quedaban á vista (xa na versión do 4/10)."""
     inicio_liña = texto.rfind("\n", 0, entidade.inicio) + 1
@@ -2018,7 +2018,7 @@ def _e_toponimo(entidade, suavizado: str) -> bool:
         return True
     # Nome dunha institución: "Universidad\nCarlos III de Madrid",
     # "Universidad Rovira i Virgili" (BOE-A-2026-13616, lectura de Claude).
-    # Nunca "Apelidos, Nome": "...Titulares de Universidad\nAlcaraz Iborra,
+    # Nunca "Apelidos, Nome": "...Titulares de Universidad\nQuesada Montalvo,
     # Manuel." é a listaxe de profesorado (BOE-A-2026-7914, FUGA).
     if "," not in entidade.texto and re.search(
             r"\b(?:Universidad|Universidade|Fundaci[oó]n|Hospital|Colegio|Colexio|Instituto|"
@@ -2672,16 +2672,16 @@ def _peza_non_persoa(peza: str, despois: str = "") -> bool:
 
 
 _PALABRA_ORGANISMO_ALT = r"(?:JUZGADO|XULGADO|TRIBUNAL|AUDIENCIA)"
-# "JUZGADO PRIETO, CARLOS" (apelidos, nome; só en maiúsculas).
+# "JUZGADO LORENZO, MARTIN" (apelidos, nome; só en maiúsculas).
 _APELIDOS_NOME_MAIUSCULAS_RE = re.compile(
     _PALABRA_ORGANISMO_ALT + r"[ \t]+([A-ZÁÉÍÓÚÑ]+),[ \t]*([A-ZÁÉÍÓÚÑ]+)(?:[ \t]+[A-ZÁÉÍÓÚÑ]+)*")
-# "CARLOS JUZGADO PRIETO" (nome, apelidos): nome do INE diante e outro apelido detrás.
+# "MARTIN JUZGADO LORENZO" (nome, apelidos): nome do INE diante e outro apelido detrás.
 _NOME_APELIDOS_ORGANISMO_RE = re.compile(
     r"([^\W\d_]+)(?:[ \t]+[^\W\d_]+)?[ \t]+(?i:" + _PALABRA_ORGANISMO_ALT + r")[ \t]+([^\W\d_]+)(?:[ \t]+[^\W\d_]+)?")
 
 
 def _apelido_de_xulgado_con_nome(entidade) -> bool:
-    """"JUZGADO PRIETO, CARLOS" ou "CARLOS JUZGADO PRIETO" (anexos de nomeamentos,
+    """"JUZGADO LORENZO, MARTIN" ou "MARTIN JUZGADO LORENZO" (anexos de nomeamentos,
     BOE-A-2025-9417): "Juzgado" é un apelido real, non o organismo. Esixe un nome de pía
     do INE e un apelido do INE (>= 1000) á beira; "JUZGADO PRIMERA INSTANCIA, ..." non casa."""
     if entidade.etiqueta != "PERSOA":
@@ -2980,7 +2980,7 @@ _PALABRAS_LIÑA_SEGUINTE_RE = re.compile(
 
 _CONECTOR_E_APELIDO_LIÑA_SEGUINTE_RE = re.compile(
     r"[ \t]+(?:de|del|da|do|dos|das|de[ \t]+la|de[ \t]+los|de[ \t]+las)[ \t]*\n[ \t]*(" + _PALABRA_CAPITALIZADA_RE
-    # ata dous apelidos: "del\nCampo Serrano" ("Serrano" quedaba á vista, BOE-A-2025-6823)
+    # ata dous apelidos: "del\nCampo Merino" ("Merino" quedaba á vista, BOE-A-2025-6823)
     + r"(?:[ \t]+" + _PALABRA_CAPITALIZADA_RE + r")?)(?![\w-])")
 
 
@@ -3013,7 +3013,7 @@ def _xuntar_anacos_da_mesma_persoa(entidades: list, texto: str, suavizado: str) 
         c = _CONECTOR_E_APELIDO_LIÑA_SEGUINTE_RE.match(suavizado, a.fin)
         fin_apelidos = None
         if c and c.group(1).split()[0] not in ("San", "Santa", "Santo", "Sant"):  # "de\nSan Lázaro": un lugar
-            # só os apelidos do INE seguidos: "Campo Serrano" enteiro, "Campo Presidenta" só "Campo"
+            # só os apelidos do INE seguidos: "Campo Merino" enteiro, "Campo Presidenta" só "Campo"
             fin_apelidos = c.start(1)
             for p in re.finditer(r"\S+", c.group(1)):
                 if nomes_ine.normalizar(p.group()) not in apelidos:
@@ -3295,7 +3295,7 @@ def _completar_bordos_do_nome(entidades: list, texto: str) -> None:
     """Lote 4 (03/10/2026), FUGAS: o primeiro nome de pía ao principio dunha
     liña dunha táboa quedaba fóra ("Florencio PERSOA [ENDEREZO]", "Mª PERSOA"),
     e o último apelido tras a conxunción catalá ou castelá ("Josep Maria
-    Vallès i Navarro.")."""
+    Ferrés i Colomer.")."""
     nomes, apelidos = nomes_ine.nomes(), nomes_ine.apelidos()
     ocupado = {i for e in entidades for i in range(e.inicio, e.fin)}
     for e in entidades:
@@ -3434,7 +3434,7 @@ def _outras_aparicions_da_mesma_persoa(entidades: list, texto: str, texto_suaviz
                       and m.start() <= e.inicio and e.fin <= m.end()]
             # Só cando o resto vai separado do nome por puntuación ("Gallery,
             # Helen"): unha entidade máis longa que empeza no mesmo sitio é OUTRO
-            # nome máis completo ("José Antonio Bermudo Iribeñ") e non se toca
+            # nome máis completo ("José Antonio Montero Iribeñ") e non se toca
             # -- recortala deixaba "Iribeñ" á vista (BOE-A-2026-4392).
             mal_cortadas = [e for e in solapadas if e not in dentro and e.etiqueta == "PERSOA" and not e.cela
                             and ((e.inicio < m.start() < e.fin <= m.end()

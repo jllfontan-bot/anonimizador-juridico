@@ -28,7 +28,7 @@ _XANELA_RESPECTIVAMENTE = 200  # caracteres cara atrás dende "respectivamente"
 
 def normalizar(nome: str) -> str:
     # U+2010/U+2011 (guións do DOG) descompóñense a un carácter non ASCII e
-    # perderíanse: "Fernández\u2011Albor" sería "fernandezalbor".
+    # perderíanse: "Ferrín\u2011Ulla" sería "ferrinulla".
     nome = nome.replace("\u2010", "-").replace("\u2011", "-")
     # "Es-\nteiro" (palabra partida polo axuste de liña, segue en minúscula) é
     # "Esteiro" (lote 6): sen isto a mesma persoa levaba dous códigos.

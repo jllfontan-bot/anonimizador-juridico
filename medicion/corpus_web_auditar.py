@@ -108,7 +108,7 @@ _DNI_PARCIAL_RE = re.compile(r"(?<![\w*])[*xX•]{2,4}\d{3,5}[*xX•]{1,4}(?![\w
 
 
 # Liña só con palabras en maiúsculas (apelidos) e a seguinte empeza por un
-# código de persoa: "RODRIGUEZ LORENZO,\nPERSOA_000015."
+# código de persoa: "VAZQUEZ MONTERO,\nPERSOA_000015."
 _NOME_PARTIDO_RE = re.compile(
     r"(?m)^[ \t]*(?P<resto>[A-ZÁÉÍÓÚÑÜÇ][A-ZÁÉÍÓÚÑÜÇ'\-]+(?:[ \t]+[A-ZÁÉÍÓÚÑÜÇ'\-]+){0,4}[ \t]*,?)[ \t]*\n"
     r"[ \t]*(?P<codigo>PERSOA_\d{6})"
