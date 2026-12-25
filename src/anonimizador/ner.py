@@ -25,7 +25,7 @@ _MAPA_SPACY = {"PER": "PERSOA", "LOC": "LOCALIZACION", "ORG": "ORGANIZACION"}
 _CONECTORES_NOME = {"de", "del", "do", "dos", "da", "das", "la", "las", "los", "el", "y", "e", "van", "von"}
 
 # O modelo apenas recoñece persoas en texto TODO EN MAIÚSCULAS -- caso real
-# atopado nun certificado de poder ("D/Dª JOSE LUIS LOPEZ RABADAN..." non se
+# atopado nun certificado de poder ("D/Dª JOSE LUIS LOPEZ BARBAZAN..." non se
 # detectaba coma persoa en absoluto). É extremadamente habitual en notas de
 # poder, notas simples rexistrais e sinaturas de documentos oficiais
 # españois. Pasamos unha copia con eses anacos en "Title Case" SÓ PARA A
@@ -112,7 +112,7 @@ def _suavizar_ordinais_para_deteccion(texto: str) -> str:
 # cando o modelo de NER falla en recoñecer unha persoa introducida por un
 # tratamento honorífico -- moi habitual en textos xurídicos españois ("D.",
 # "Dna.", "Don", "Doña", "D/Dª") -- e a funde noutra entidade (caso real:
-# na mesma páxina, "Documentacion\nPor D. José Luis López Rabadán" quedou
+# na mesma páxina, "Documentacion\nPor D. José Luis López Barbazán" quedou
 # etiquetado enteiro coma MISC, non PER, polo texto veciño -- e "Leandro
 # M. del Valle Resua" nunha sinatura quedou partido en "Leandro" (PER) e
 # "Valle Resua" (LOC) --, este patrón cobre igual o nome sen depender do
@@ -170,7 +170,7 @@ _UNIDADE_CONTINUACION_RE = (
 # o risco de estenderse a un enderezo ou epígrafe doutro contido (o
 # motivo de restrinxilo alí) non se aplica aquí. Caso real que o motivou:
 # un apelido dividido por un salto de liña de axuste de marxe, "D. José
-# Luis López\nRabadán", quedaba con "Rabadán" sen redactar.
+# Luis López\nBarbazán", quedaba con "Barbazán" sen redactar.
 #
 # Tamén en MINÚSCULA ("don", "doña", "dona", "dña."): no texto corrido do
 # BOE/DOG é a forma habitual ("resuelvo: Nombrar a doña X...", "De una

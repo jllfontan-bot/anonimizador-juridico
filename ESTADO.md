@@ -599,5 +599,7 @@ Subida a `main` o 25/12/2026, co si do usuario, e etiqueta `msix-v1.2.4` en `676
 - **Publicación en GitHub** feita o 25/12/2026, co si do usuario (`msix-v1.2.4`, «Latest»).
 - **Release 1.2.4 publicada en Joinup o 25/12/2026**, co si do usuario (…/solution/anonimizador-juridico/release/124, «Latest release»). Textos no
   repo do Reductor, `docs/store/textos-joinup-github-1.2.4-1.5.1.md`.
+- 25/12/2026: un nome que podía ser dunha persoa real, usado de exemplo no código, nas probas e no PDF 01, cambiado por un inventado (a petición do
+  usuario). Segue no historial de Git e nos paquetes xa publicados.
 - Pendente: cara ao 07/01/2027, comparar os peches en Partner Center.
   Sen probar con documentos reais (o usuario non ten). Modelo: Sonnet · Esforzo: medio.

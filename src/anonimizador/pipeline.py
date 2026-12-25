@@ -1045,7 +1045,7 @@ def nome_ficheiro_anonimizado(
     """Anonimiza nomes de persoas, DNI/NIE e outros identificadores directos
     que aparezan no propio NOME DO FICHEIRO -- caso real atopado cos
     documentos dun expediente real: un ficheiro chamado coma a persoa á
-    que se refire ("Certificado poder Jose Luis Lopez Rabadan.pdf") deixaría
+    que se refire ("Certificado poder Jose Luis Lopez Barbazan.pdf") deixaría
     o nome real á vista aínda que o CONTIDO quedase ben anonimizado.
 
     `persoas_do_documento` (opcional) é `informe["persoas"]` xa calculado
@@ -1072,7 +1072,7 @@ def nome_ficheiro_anonimizado(
     "_"/"-" trócanse por espazos SÓ para a detección (1 carácter por 1,
     non desprazan posicións -- mesmo truco ca coa suavización de
     maiúsculas en `ner.py`), xa que son os separadores máis habituais en
-    nomes de ficheiro ("Jose_Luis_Lopez_Rabadan.pdf"); o resto do nome
+    nomes de ficheiro ("Jose_Luis_Lopez_Barbazan.pdf"); o resto do nome
     (partes non detectadas) mantense tal cal, separadores incluídos."""
     ruta = Path(nome_orixinal)
     stem_orixinal = ruta.stem

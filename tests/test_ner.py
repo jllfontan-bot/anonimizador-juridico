@@ -124,20 +124,20 @@ class TestLimiteEntidadePersoa(unittest.TestCase):
 
 class TestDeteccionEnMaiusculas(unittest.TestCase):
     """Caso real (o de maior impacto atopado en toda a proba): un
-    certificado de poder tiña "D/Dª JOSE LUIS LOPEZ RABADAN CON NIF..." en
+    certificado de poder tiña "D/Dª JOSE LUIS LOPEZ BARBAZAN CON NIF..." en
     maiúsculas -- e o nome NON se detectaba coma persoa en absoluto,
     quedando completamente sen anonimizar. É un patrón extremadamente
     habitual en notas de poder, notas simples rexistrais e sinaturas de
     documentos oficiais españois."""
 
     def test_nome_completo_todo_en_maiusculas(self):
-        self.assertEqual(_persoas("JOSE LUIS LOPEZ RABADAN"), ["JOSE LUIS LOPEZ RABADAN"])
+        self.assertEqual(_persoas("JOSE LUIS LOPEZ BARBAZAN"), ["JOSE LUIS LOPEZ BARBAZAN"])
 
     def test_caso_real_certificado_de_poder(self):
-        texto = "D/Dª JOSE LUIS LOPEZ RABADAN CON NIF 12345678A CON DOMICILIO EN SANTIAGO"
+        texto = "D/Dª JOSE LUIS LOPEZ BARBAZAN CON NIF 12345678A CON DOMICILIO EN SANTIAGO"
         persoas = _persoas(texto)
         self.assertEqual(len(persoas), 1)
-        self.assertIn("JOSE LUIS LOPEZ RABADAN", persoas[0])
+        self.assertIn("JOSE LUIS LOPEZ BARBAZAN", persoas[0])
 
     def test_non_confunde_palabras_funcionais_con_continuacion_do_nome(self):
         """"CON", "NIF", "DOMICILIO"... non deben quedar arrastradas coma
@@ -162,9 +162,9 @@ class TestDeteccionEnMaiusculas(unittest.TestCase):
     def test_pipeline_redacta_o_nome_en_maiusculas(self):
         with tempfile.TemporaryDirectory() as d:
             rexistro = RexistroCorrespondencias(d)
-            texto = "D/Dª JOSE LUIS LOPEZ RABADAN CON NIF 12345678A CON DOMICILIO EN SANTIAGO"
+            texto = "D/Dª JOSE LUIS LOPEZ BARBAZAN CON NIF 12345678A CON DOMICILIO EN SANTIAGO"
             anon, informe = anonimizar_texto(texto, rexistro)
-            self.assertNotIn("JOSE LUIS LOPEZ RABADAN", anon)
+            self.assertNotIn("JOSE LUIS LOPEZ BARBAZAN", anon)
             self.assertIn("PERSOA_", anon)
             self.assertEqual(len(informe["persoas"]), 1)
 
@@ -226,18 +226,18 @@ class TestOrdinaisEHonorificos(unittest.TestCase):
         self.assertTrue(any("Pilar Camacho Briones" in p for p in persoas))
 
     def test_recoñecedor_de_reserva_por_tratamento_honorifico(self):
-        """Caso real: "Documentacion\\nPor D. José Luis López Rabadán"
+        """Caso real: "Documentacion\\nPor D. José Luis López Barbazán"
         etiquetábase enteiro coma MISC (non PER) por mor do texto veciño
         -- o nome quedaba sen redactar en absoluto. O recoñecedor de
         reserva por tratamento honorífico ("D.", "Don", "Doña", "D/Dª")
         cobre este caso sen depender do que decida o modelo."""
         texto = (
             "y 6872011NH3467B0001BF.\nDOCUMENTACION\n"
-            "Por  D.  José  Luis López Rabadán  se  facilitó  al técnico "
+            "Por  D.  José  Luis López Barbazán  se  facilitó  al técnico "
             "que  suscribe  copia  de  los\nsiguientes documentos:\n"
         )
         persoas = _persoas(texto)
-        self.assertTrue(any("José" in p and "López Rabadán" in p for p in persoas))
+        self.assertTrue(any("José" in p and "López Barbazán" in p for p in persoas))
 
     def test_conxuncion_y_non_activa_o_recoñecedor_de_reserva(self):
         """"Y" (maiúscula solta) non debe confundirse cunha inicial nin
@@ -780,8 +780,8 @@ class TestPersoaNonCruzaLinas(unittest.TestCase):
         self.assertIn("\nJuez: D. ", anon)
 
     def test_apelido_partido_por_axuste_de_marxe_segue_redactado(self):
-        anon, _ = _anonimizar("Por D. José Luis López\nRabadán se facilitó copia.")
-        for palabra in ["José", "Luis", "López", "Rabadán"]:
+        anon, _ = _anonimizar("Por D. José Luis López\nBarbazán se facilitó copia.")
+        for palabra in ["José", "Luis", "López", "Barbazán"]:
             self.assertNotIn(palabra, anon)
 
 

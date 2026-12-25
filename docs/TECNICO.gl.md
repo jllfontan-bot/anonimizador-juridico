@@ -68,7 +68,7 @@ DETERMINADO. Os compoñentes e datos de terceiros, coas súas licenzas, están e
    > practicamente NON recoñecía persoas en texto TODO EN MAIÚSCULAS --
    > extremadamente habitual en notas de poder, notas simples rexistrais e
    > sinaturas de documentos oficiais españois (ex. "D/Dª JOSE LUIS LOPEZ
-   > RABADAN..." non se detectaba en absoluto, quedando o nome real sen
+   > BARBAZAN..." non se detectaba en absoluto, quedando o nome real sen
    > anonimizar). Corrixido en `ner.py`: pásase unha copia do texto a
    > "Title Case" só para a detección (a lonxitude non cambia, así que as
    > posicións de caracteres seguen a corresponder ao orixinal), pero

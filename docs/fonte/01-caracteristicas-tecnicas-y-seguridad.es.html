@@ -127,12 +127,12 @@
 <p>Ese servidor local también está protegido frente a otras páginas abiertas en el MISMO navegador: cualquier petición que cambie algo (guardar una contraseña, confirmar una revisión...) exige que el origen coincida con la propia aplicación, y se rechaza cualquier petición con un nombre de host distinto de <code>127.0.0.1</code>/<code>localhost</code>. Así, una web maliciosa en otra pestaña, o un dominio público que resolviese temporalmente al propio equipo, no pueden actuar sobre él.</p>
 
 <h2 class="sec">06 · Nombre del archivo anonimizado</h2>
-<p>También se revisa el nombre del propio ARCHIVO, no solo el contenido: es habitual guardar un documento como «Certificado poder Jose Luis Lopez Rabadan.pdf» o «DNI_30014811Z_escaneado.pdf», y dejar ese nombre tal cual filtraría la identidad real aunque el contenido quedase perfectamente anonimizado.</p>
+<p>También se revisa el nombre del propio ARCHIVO, no solo el contenido: es habitual guardar un documento como «Certificado poder Jose Luis Lopez Barbazan.pdf» o «DNI_30014811Z_escaneado.pdf», y dejar ese nombre tal cual filtraría la identidad real aunque el contenido quedase perfectamente anonimizado.</p>
 <h3>Cómo funciona</h3>
 <ul>
   <li>Se detectan personas y DNI/NIE en el propio nombre del archivo con la misma técnica que en el contenido (modelo de lenguaje + expresiones regulares), tanto en archivos sueltos como en cada entrada de un <code>.zip</code>.</li>
   <li>Usa el MISMO registro que el contenido del documento: si la persona ya tiene código (por DNI, o por aparecer ya en el propio documento), el nombre del archivo reutiliza ese código; nunca crea una identidad paralela para la misma persona.</li>
-  <li>«_» y «-» (los separadores más habituales en nombres de archivo, como en «Jose_Luis_Lopez_Rabadan») se reconocen igual que un espacio; el resto del nombre se mantiene tal cual.</li>
+  <li>«_» y «-» (los separadores más habituales en nombres de archivo, como en «Jose_Luis_Lopez_Barbazan») se reconocen igual que un espacio; el resto del nombre se mantiene tal cual.</li>
   <li>Sin DNI que lo confirme, un nombre coincidente en otro archivo NUNCA se fusiona solo: crea un código nuevo marcado, con la misma regla conservadora que el contenido (sección 03).</li>
 </ul>
 <div class="aviso">

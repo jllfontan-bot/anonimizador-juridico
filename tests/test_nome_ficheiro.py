@@ -1,6 +1,6 @@
 """Caso real atopado revisando expedientes reais: o propio NOME DO
 FICHEIRO ás veces menciona a persoa ou o seu DNI ("Certificado poder Jose
-Luis Lopez Rabadan.pdf") -- deixalo así deixaría a identidade real á vista
+Luis Lopez Barbazan.pdf") -- deixalo así deixaría a identidade real á vista
 aínda que o contido do documento quedase ben anonimizado. Informe do
 usuario: "a veces os nomes dos arquivos teñen nomes de persoas ou DNI ou
 DOI... hai que poñer o código de persoa correspondente"."""
@@ -37,11 +37,11 @@ class TestNomeFicheiroAnonimizado(unittest.TestCase):
 
     def test_nome_de_persoa_no_ficheiro_substituese_polo_codigo(self):
         novo = nome_ficheiro_anonimizado(
-            "Certificado poder Jose Luis Lopez Rabadan.pdf", self.rexistro
+            "Certificado poder Jose Luis Lopez Barbazan.pdf", self.rexistro
         )
         self.assertTrue(novo.endswith(".pdf"))
         self.assertNotIn("Jose", novo)
-        self.assertNotIn("Rabadan", novo)
+        self.assertNotIn("Barbazan", novo)
         self.assertIn("PERSOA_", novo)
         self.assertTrue(novo.startswith("Certificado poder "))
 
@@ -49,7 +49,7 @@ class TestNomeFicheiroAnonimizado(unittest.TestCase):
         """"_" e "-" son os separadores máis habituais en nomes de
         ficheiro real (en vez de espazos) -- teñen que detectarse igual."""
         con_barra_baixa = nome_ficheiro_anonimizado(
-            "Certificado_Jose_Luis_Lopez_Rabadan.pdf", self.rexistro
+            "Certificado_Jose_Luis_Lopez_Barbazan.pdf", self.rexistro
         )
         self.assertNotIn("Jose", con_barra_baixa)
         self.assertIn("PERSOA_", con_barra_baixa)
@@ -162,8 +162,8 @@ class TestNomeFicheiroAnonimizado(unittest.TestCase):
         """Sen pasar `rexistro` (chamadores existentes, tests previos), o
         nome do ficheiro NON se toca -- cambio compatible cara atrás."""
         self.assertEqual(
-            ruta_saida_por_defecto("/casos/Jose Luis Lopez Rabadan.txt"),
-            str(Path("/casos/Jose Luis Lopez Rabadan.anonimizado.txt")),
+            ruta_saida_por_defecto("/casos/Jose Luis Lopez Barbazan.txt"),
+            str(Path("/casos/Jose Luis Lopez Barbazan.anonimizado.txt")),
         )
 
     def test_entradas_do_zip_anonimizan_tamén_o_nome(self):

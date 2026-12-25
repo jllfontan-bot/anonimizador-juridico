@@ -126,12 +126,12 @@
 <p>Ese servidor local tamén está protexido fronte a outras páxinas abertas no MESMO navegador: calquera petición que cambie algo (gardar un contrasinal, confirmar unha revisión...) esixe que a orixe coincida coa propia app, e recházase calquera petición cun nome de host distinto de <code>127.0.0.1</code>/<code>localhost</code> — así unha web maliciosa noutra pestana, ou un dominio público que resolvese temporalmente ao propio equipo, non poden actuar sobre el.</p>
 
 <h2 class="sec">06 · Nome de ficheiro anonimizado</h2>
-<p>O nome do propio FICHEIRO tamén se revisa, non só o contido: é habitual gardar un documento coma «Certificado poder Jose Luis Lopez Rabadan.pdf» ou «DNI_30014811Z_escaneado.pdf» — deixar ese nome tal cal filtraría a identidade real aínda que o contido do documento quedase perfectamente anonimizado.</p>
+<p>O nome do propio FICHEIRO tamén se revisa, non só o contido: é habitual gardar un documento coma «Certificado poder Jose Luis Lopez Barbazan.pdf» ou «DNI_30014811Z_escaneado.pdf» — deixar ese nome tal cal filtraría a identidade real aínda que o contido do documento quedase perfectamente anonimizado.</p>
 <h3>Como funciona</h3>
 <ul>
   <li>Detéctanse persoas e DNI/NIE no propio nome de ficheiro coa mesma técnica có contido (modelo de linguaxe + expresións regulares), tanto en ficheiros soltos coma en cada entrada dun <code>.zip</code>.</li>
   <li>Usa o MESMO rexistro có contido do documento: se a persoa xa ten código (por DNI, ou por xa aparecer no propio documento), o nome de ficheiro reutiliza ese código — nunca crea unha identidade paralela para a mesma persoa.</li>
-  <li>«_» e «-» (os separadores máis habituais en nomes de ficheiro, coma «Jose_Luis_Lopez_Rabadan») recoñécense igual cun espazo; o resto do nome mantense tal cal.</li>
+  <li>«_» e «-» (os separadores máis habituais en nomes de ficheiro, coma «Jose_Luis_Lopez_Barbazan») recoñécense igual cun espazo; o resto do nome mantense tal cal.</li>
   <li>Sen DNI que o confirme, un nome coincidente noutro ficheiro NUNCA se fusiona só — crea un código novo marcado, mesma regra conservadora có contido (sección 03).</li>
 </ul>
 <div class="aviso">
