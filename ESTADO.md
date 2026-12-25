@@ -595,5 +595,6 @@ Subida a `main` o 25/12/2026, co si do usuario, e etiqueta `msix-v1.2.4` en `676
   e códigos, e tapa todo en 9 documentos inventados, tamén un PDF e unha imaxe do revés e un PDF de lado.
 - **Enviada a certificación o 25/12/2026 (envío 10), co si do usuario:** `Anonimizador-juridico-1.2.4.0-x64.msix`, para todos os usuarios;
   publícase soa ao aprobar. Novidades es-ES e gl-ES iguais ás do repo; o resto da ficha, prezo, propiedades e opcións, sen cambios.
-- Pendente: comprobar que se publicou e, se o usuario quere, Joinup. Cara ao 07/01/2027, os peches en Partner Center.
+- **Publicada na Microsoft Store o 25/12/2026** (correo de Partner Center e ficha pública coas novidades da 1.2.4).
+- Pendente, co si do usuario: publicación en GitHub e Joinup; textos no repo do Reductor, `docs/store/textos-joinup-github-1.2.4-1.5.1.md`. Cara ao 07/01/2027, os peches en Partner Center.
   Sen probar con documentos reais (o usuario non ten). Modelo: Sonnet · Esforzo: medio.
