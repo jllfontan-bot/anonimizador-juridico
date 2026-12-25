@@ -567,7 +567,7 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
 
 ## Fugas en táboas e en escaneos xirados (rama local `fugas-taboas`, 24/12/2026)
 
-Subida a `main` o 25/12/2026, co si do usuario, e etiqueta `msix-v1.2.4` en `676f3f6`; sen enviar á Store. **Versión 1.2.4 preparada** (`7062196`: `VERSION`, `instalador.nsi` e novidades en es/gl na ficha). Parte de `a1b08e8`. Atopadas ao probar o Reductor; a 1.2.3 publicada téñenas. Antes de subila cambiáronse nas probas os nomes tomados de boletíns oficiais por outros inventados.
+Subida a `main` o 25/12/2026, co si do usuario, e etiqueta `msix-v1.2.4` en `676f3f6`; enviada á Store o mesmo día. **Versión 1.2.4 preparada** (`7062196`: `VERSION`, `instalador.nsi` e novidades en es/gl na ficha). Parte de `a1b08e8`. Atopadas ao probar o Reductor; a 1.2.3 publicada téñenas. Antes de subila cambiáronse nas probas os nomes tomados de boletíns oficiais por outros inventados.
 - **Táboas normais de .docx/.odt** («Nombre | Apellidos | DNI»): non pasaban pola detección por columnas e quedaban nomes á vista,
   sen aviso. **Táboas xiradas** (rótulos na primeira columna, unha persoa por columna): nomes á vista ou co código doutra persoa.
 - Arranxo no motor, igual ca no Reductor (`192ef09` e `e44cbf5` do seu repo): `taboas_pdf.celas_xiradas` e `celas_por_filas`; `lectura`,
@@ -593,5 +593,7 @@ Subida a `main` o 25/12/2026, co si do usuario, e etiqueta `msix-v1.2.4` en `676
   `98212daa…`. Código idéntico ao da etiqueta; fóra dos `.pyc`, só cambian respecto da 1.2.3 a versión e 7 ficheiros do motor.
   **Instalado na máquina virtual o 25/12** (co si do usuario; volveuse á instantánea) enriba da 1.2.2 da Store: abre, pecha, conserva rexistro
   e códigos, e tapa todo en 9 documentos inventados, tamén un PDF e unha imaxe do revés e un PDF de lado.
-- Pendente, co si do usuario: enviar á Store.
+- **Enviada a certificación o 25/12/2026 (envío 10), co si do usuario:** `Anonimizador-juridico-1.2.4.0-x64.msix`, para todos os usuarios;
+  publícase soa ao aprobar. Novidades es-ES e gl-ES iguais ás do repo; o resto da ficha, prezo, propiedades e opcións, sen cambios.
+- Pendente: comprobar que se publicou e, se o usuario quere, Joinup. Cara ao 07/01/2027, os peches en Partner Center.
   Sen probar con documentos reais (o usuario non ten). Modelo: Sonnet · Esforzo: medio.
