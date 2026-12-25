@@ -597,5 +597,7 @@ Subida a `main` o 25/12/2026, co si do usuario, e etiqueta `msix-v1.2.4` en `676
   publícase soa ao aprobar. Novidades es-ES e gl-ES iguais ás do repo; o resto da ficha, prezo, propiedades e opcións, sen cambios.
 - **Publicada na Microsoft Store o 25/12/2026** (correo de Partner Center e ficha pública coas novidades da 1.2.4).
 - **Publicación en GitHub** feita o 25/12/2026, co si do usuario (`msix-v1.2.4`, «Latest»).
-- Pendente, co si do usuario: Joinup; textos no repo do Reductor, `docs/store/textos-joinup-github-1.2.4-1.5.1.md`. Cara ao 07/01/2027, os peches en Partner Center.
+- **Release 1.2.4 publicada en Joinup o 25/12/2026**, co si do usuario (…/solution/anonimizador-juridico/release/124, «Latest release»). Textos no
+  repo do Reductor, `docs/store/textos-joinup-github-1.2.4-1.5.1.md`.
+- Pendente: cara ao 07/01/2027, comparar os peches en Partner Center.
   Sen probar con documentos reais (o usuario non ten). Modelo: Sonnet · Esforzo: medio.
