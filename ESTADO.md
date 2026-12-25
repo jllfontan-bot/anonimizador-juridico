@@ -567,17 +567,17 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
 
 ## Fugas en táboas e en escaneos xirados (rama local `fugas-taboas`, 24/12/2026)
 
-Sen subir e sen etiqueta. **Versión 1.2.4 preparada** (`b676c93`: `VERSION`, `instalador.nsi` e novidades en es/gl na ficha). Parte de `a1b08e8`. Atopadas ao probar o Reductor; a 1.2.3 publicada téñenas.
+Subida a `main` o 25/12/2026, co si do usuario; sen etiqueta e sen enviar á Store. **Versión 1.2.4 preparada** (`7062196`: `VERSION`, `instalador.nsi` e novidades en es/gl na ficha). Parte de `a1b08e8`. Atopadas ao probar o Reductor; a 1.2.3 publicada téñenas. Antes de subila cambiáronse nas probas os nomes tomados de boletíns oficiais por outros inventados.
 - **Táboas normais de .docx/.odt** («Nombre | Apellidos | DNI»): non pasaban pola detección por columnas e quedaban nomes á vista,
   sen aviso. **Táboas xiradas** (rótulos na primeira columna, unha persoa por columna): nomes á vista ou co código doutra persoa.
 - Arranxo no motor, igual ca no Reductor (`192ef09` e `e44cbf5` do seu repo): `taboas_pdf.celas_xiradas` e `celas_por_filas`; `lectura`,
   `follas_anonimizadas`, `pdf_estrutura`, `ner`, `resolution` e `recognizers`. O nome repartido en celas vai enteiro ao rexistro, co seu DNI.
 - Medido con 221 táboas reais do BOE e do DOG pasadas a Word (10.939 celas): en 455 tapa máis ou igual ca antes e en 159 menos (case
-  todas, provincias que saían coma persoas). De aí saíron máis correccións (`c3a2bc6` do Reductor): apelidos que parecen un cargo
-  («EL HADRI BENSALEM, SALMINA» (nome inventado)), titular partido en liñas, e xa non se tapan confrarías, cooperativas, ríos nin rótulos en branco.
+  todas, provincias que saían coma persoas). De aí saíron máis correccións (tamén no Reductor): apelidos que parecen un cargo
+  («EL HADRI BENSALEM, SALMINA», nome inventado), titular partido en liñas, e xa non se tapan confrarías, cooperativas, ríos nin rótulos en branco.
 - Probas: `test_taboas_xiradas.py` (31) e `test_taboas_saida.py` (5: o documento entregado en .docx, .odt, .xlsx, .csv e .pdf, a revisión,
   o .zip e a reversión).
-- **Escaneos xirados ou do revés (`7e07b52`): a fuga máis grave das tres.** Se a primeira lectura daba 12 letras "fiables" (o lixo dunha páxina
+- **Escaneos xirados ou do revés (`258b076`): a fuga máis grave das tres.** Se a primeira lectura daba 12 letras "fiables" (o lixo dunha páxina
   do revés xa as dá), non se probaba a xirar e o PDF saía SEN TAPAR. Agora o fiable ten que ser polo menos a metade do lido. 14 páxinas
   reais xiradas 90, 180 e 270 graos: antes dábanse por boas sen endereitar 39 de 42; agora lense as 42 igual ca dereitas.
 - Batería completa no Mac: 1.578, todas ben (1 omitida, a de sempre). Probas adaptadas a Windows (as 10 que
@@ -587,6 +587,7 @@ Sen subir e sen etiqueta. **Versión 1.2.4 preparada** (`b676c93`: `VERSION`, `i
 - **Instalado de verdade na máquina virtual** (Windows 11 ARM, 24/12, co si do usuario; volveuse á instantánea): `.exe` enriba do da 1.2.2 co
   programa aberto e `.msix` (certificado de proba) enriba da 1.2.2 da Store; abre, pecha, conserva rexistro e códigos, desinstálase. Tamén sen
   as bibliotecas de Visual C++ en Windows: usa as súas. Sen probar: instalado nun PC x64 e o instalador comprimido.
+- Límite atopado o 25/12: nunha cela «Titular» partida en liñas, un apelido só na última liña que non estea na lista do INE («Teixo») queda á vista.
 - Límites: táboas dun PDF sen liñas, escaneos e táboas xiradas dentro dun .txt/.md con máis texto seguen dependendo do NER.
-- Pendente, co si do usuario en cada paso: subir a rama e levala a `main`, etiqueta `msix-v1.2.4`, probar o paquete que saia e enviar á Store.
+- Pendente, co si do usuario en cada paso: etiqueta `msix-v1.2.4`, probar o paquete que saia e enviar á Store.
   Sen probar con documentos reais (o usuario non ten). Modelo: Sonnet · Esforzo: medio.
