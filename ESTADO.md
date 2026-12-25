@@ -567,7 +567,7 @@ Por que: peches inesperados que recolle Partner Center. O máis probable, **sen 
 
 ## Fugas en táboas e en escaneos xirados (rama local `fugas-taboas`, 24/12/2026)
 
-Subida a `main` o 25/12/2026, co si do usuario; sen etiqueta e sen enviar á Store. **Versión 1.2.4 preparada** (`7062196`: `VERSION`, `instalador.nsi` e novidades en es/gl na ficha). Parte de `a1b08e8`. Atopadas ao probar o Reductor; a 1.2.3 publicada téñenas. Antes de subila cambiáronse nas probas os nomes tomados de boletíns oficiais por outros inventados.
+Subida a `main` o 25/12/2026, co si do usuario, e etiqueta `msix-v1.2.4` en `676f3f6`; sen enviar á Store. **Versión 1.2.4 preparada** (`7062196`: `VERSION`, `instalador.nsi` e novidades en es/gl na ficha). Parte de `a1b08e8`. Atopadas ao probar o Reductor; a 1.2.3 publicada téñenas. Antes de subila cambiáronse nas probas os nomes tomados de boletíns oficiais por outros inventados.
 - **Táboas normais de .docx/.odt** («Nombre | Apellidos | DNI»): non pasaban pola detección por columnas e quedaban nomes á vista,
   sen aviso. **Táboas xiradas** (rótulos na primeira columna, unha persoa por columna): nomes á vista ou co código doutra persoa.
 - Arranxo no motor, igual ca no Reductor (`192ef09` e `e44cbf5` do seu repo): `taboas_pdf.celas_xiradas` e `celas_por_filas`; `lectura`,
@@ -589,5 +589,9 @@ Subida a `main` o 25/12/2026, co si do usuario; sen etiqueta e sen enviar á Sto
   as bibliotecas de Visual C++ en Windows: usa as súas. Sen probar: instalado nun PC x64 e o instalador comprimido.
 - Límite atopado o 25/12: nunha cela «Titular» partida en liñas, un apelido só na última liña que non estea na lista do INE («Teixo») queda á vista.
 - Límites: táboas dun PDF sen liñas, escaneos e táboas xiradas dentro dun .txt/.md con máis texto seguen dependendo do NER.
-- Pendente, co si do usuario en cada paso: etiqueta `msix-v1.2.4`, probar o paquete que saia e enviar á Store.
+- **Paquete `1.2.4.0` de GitHub** (execución `51750308303`), en `~/Documents/anonimizador-xuridico/msix-20261225-1.2.4/`; o da Store, SHA-256
+  `98212daa…`. Código idéntico ao da etiqueta; fóra dos `.pyc`, só cambian respecto da 1.2.3 a versión e 7 ficheiros do motor.
+  **Instalado na máquina virtual o 25/12** (co si do usuario; volveuse á instantánea) enriba da 1.2.2 da Store: abre, pecha, conserva rexistro
+  e códigos, e tapa todo en 9 documentos inventados, tamén un PDF e unha imaxe do revés e un PDF de lado.
+- Pendente, co si do usuario: enviar á Store.
   Sen probar con documentos reais (o usuario non ten). Modelo: Sonnet · Esforzo: medio.
